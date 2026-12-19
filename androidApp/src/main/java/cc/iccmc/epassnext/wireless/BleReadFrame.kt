@@ -1,5 +1,6 @@
 package cc.iccmc.epassnext.wireless
 
+import cc.iccmc.epassnext.manager.repository.safeRelativePath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import java.nio.ByteBuffer
@@ -13,9 +14,18 @@ internal suspend fun exchangeBleFile(
     fun view(bytes: ByteArray) = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     val frame = view(request)
     val id = frame.getInt(8)
+    val op = frame.getShort(6).toInt()
     require(frame.getInt(0) == 0x31534645 && frame.getShort(4).toInt() == 1 && id != 0 &&
-        frame.getShort(6).toInt() in setOf(1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13, 14, 19)) { "蓝牙通道不支持此操作" }
-    if (frame.getShort(6).toInt() == 3) {
+        op in setOf(1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 19)) { "蓝牙通道不支持此操作" }
+    if (op == 5) {
+        require(frame.getInt(12) == 0 && frame.getLong(16) == 0L && frame.getInt(24) == 0 &&
+            frame.getInt(28) == request.size - 32) { "蓝牙新建文件夹请求无效" }
+        val path = request.decodeToString(32, throwOnInvalidSequence = true)
+        require(path.startsWith('/') && safeRelativePath(path.drop(1)) && path.none { it.isISOControl() }) {
+            "新建文件夹路径无效"
+        }
+    }
+    if (op == 3) {
         val pathLength = frame.getInt(28)
         require(pathLength in 1..request.size - 33 && frame.getInt(24) == request.size - 32 - pathLength &&
             frame.getLong(16) in 0L..(65536L - frame.getInt(24))) { "蓝牙写入范围无效" }

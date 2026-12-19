@@ -48,6 +48,52 @@ class BleReadFrameTest {
         }
     }
 
+    @Test fun mkdirUsesBleAndReturnsTheDeviceErrorOnDuplicate() {
+        val path = "/sd/相册/冬天 01"
+        var attempts = 0
+        val files = WirelessFiles { request ->
+            val received = mutableListOf<Byte>()
+            val id = buffer(request).getInt(8)
+            runBlocking {
+                exchangeBleFile(request, 247, { received.addAll(it.drop(8)) }, { fail() }, {
+                    val frame = received.toByteArray()
+                    assertEquals(5, buffer(frame).getShort(6).toInt())
+                    assertEquals(path, frame.decodeToString(32))
+                    val reply = frame.copyOf(32)
+                    buffer(reply).putInt(28, 0).putInt(12, if (attempts++ == 0) 0 else 17)
+                    buffer(ByteArray(41)).putInt(id).putShort(32).putShort(0).put(1).put(reply).array()
+                })
+            }
+        }
+        files.mkdir(path)
+        val conflict = assertThrows(WirelessFiles.FileError::class.java) { files.mkdir(path) }
+        assertEquals(17L, conflict.errno)
+        assertEquals(2, attempts)
+    }
+
+    @Test fun rejectsInvalidMkdirBeforeWritingAnyFragments() {
+        fun request(path: String): ByteArray {
+            val bytes = path.encodeToByteArray()
+            return buffer(ByteArray(32 + bytes.size)).apply {
+                putInt(0x31534645).putShort(1).putShort(5).putInt(23)
+                putInt(28, bytes.size)
+                position(32)
+                put(bytes)
+            }.array()
+        }
+        fun reject(frame: ByteArray) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { exchangeBleFile(frame, 247, { fail() }, { fail() }, { error("unexpected read") }) }
+            }
+        }
+        for (path in listOf("/", "relative", "/root/", "/a//b", "/./b", "/sd/../b", "/x\\y", "/x\u0000y", "/x\ny"))
+            reject(request(path))
+        for (field in listOf(12, 16, 20, 24, 28)) {
+            reject(request("/root/test").also { buffer(it).putInt(field, 1) })
+        }
+        reject(request("/root/test") + 1.toByte())
+    }
+
     @Test fun textPageKeepsSplitMultibyteCharacters() {
         val data = "A绿🌙Z".encodeToByteArray()
         for (i in 1 until data.size)

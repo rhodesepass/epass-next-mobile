@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DeviceFilesPageTest {
+    @Test fun newFolderStaysUnderTheCurrentDirectory() {
+        assertEquals("/资料", deviceChildPath("/", "资料"))
+        assertEquals("/sd/音乐/现场 1", deviceChildPath("/sd/音乐", "现场 1"))
+        for (name in listOf("资料", "现场 1", ".config", "a..b", "音".repeat(100)))
+            assertNull(name, folderNameError("/sd", name))
+        for (name in listOf("", "  ", ".", "..", "/root", "../test", "a/b", "a\\b", "a\u0000b", "a\nb", "x".repeat(256)))
+            assertNotNull(name, folderNameError("/sd", name))
+    }
+
+    @Test fun newFolderFitsTheUtf8FrameIncludingParentAndSeparator() {
+        val parent = "/${"a".repeat(238)}".repeat(8)
+        assertEquals(1916, deviceChildPath(parent, "图").encodeToByteArray().size)
+        assertNull(folderNameError(parent, "图"))
+        assertNotNull(folderNameError(parent, "图1"))
+    }
+
     @Test fun defaultDirectoryDoesNotRestrictNavigation() {
         for (path in listOf("/", "/root", "/sd/音乐", "/lib/libatomic.so")) assertTrue(validDevicePath(path))
         for (path in listOf("", "root", "/root/..", "/sd//a", "/./a")) assertFalse(validDevicePath(path))

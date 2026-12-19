@@ -17,14 +17,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -83,6 +89,18 @@ fun DeviceFilesPage() {
 internal fun validDevicePath(value: String) = value == "/" ||
     (value.startsWith("/") && value.drop(1).split('/').all(::safeName))
 
+internal fun deviceChildPath(parent: String, name: String) = parent.trimEnd('/') + "/" + name
+
+internal fun folderNameError(parent: String, name: String): String? = when {
+    name.isBlank() -> "请输入文件夹名称"
+    name == "." || name == ".." -> "不能使用「.」或「..」作为文件夹名称"
+    !safeName(name) || name.any { it.isISOControl() } -> "名称不能包含斜杠、反斜杠或控制字符"
+    name.length > 255 -> "文件夹名称过长"
+    // EFS1 单帧 1948 字节，扣除 32 字节头部。
+    deviceChildPath(parent, name).encodeToByteArray().size > 1916 -> "设备路径过长"
+    else -> null
+}
+
 @Composable
 private fun FilesBrowser(peer: JSONObject) {
     val context = LocalContext.current
@@ -107,7 +125,17 @@ private fun FilesBrowser(peer: JSONObject) {
     var upload by rememberSaveable { mutableStateOf<Uri?>(null) }
     var destination by rememberSaveable { mutableStateOf("") }
     var jump by rememberSaveable { mutableStateOf<String?>(null) }
+    var newFolder by rememberSaveable(path) { mutableStateOf(false) }
     var readError by remember(path, retry, cursor) { mutableStateOf("") }
+    if (newFolder && stat?.directory == true) {
+        NewFolderDialog(path, busy, onDismiss = { newFolder = false }) { target ->
+            status = ""
+            error = ""
+            withBleFiles(peer) { it.mkdir(target) }
+            status = "已创建文件夹 $target"
+            retry++
+        }
+    }
     jump?.let { input ->
         val target = input.trimEnd('/').ifEmpty { "/" }
         AlertDialog(onDismissRequest = { jump = null }, title = { Text("打开设备路径") },
@@ -144,7 +172,7 @@ private fun FilesBrowser(peer: JSONObject) {
                         ?.use { if (it.moveToFirst()) it.getString(0) else null }
                 }.getOrNull()?.takeIf(::safeName)
             }
-            destination = if (stat?.regular == true) path else path.trimEnd('/') + "/" + name.orEmpty()
+            destination = if (stat?.regular == true) path else deviceChildPath(path, name.orEmpty())
             upload = uri
             ""
         }
@@ -243,6 +271,9 @@ private fun FilesBrowser(peer: JSONObject) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("文件管理", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             IconButton(enabled = !busy, onClick = { retry++ }) { Icon(Icons.Default.Refresh, "刷新") }
+            if (stat?.directory == true) IconButton(enabled = !busy, onClick = { newFolder = true }) {
+                Icon(Icons.Default.CreateNewFolder, "新建文件夹")
+            }
             IconButton(enabled = !busy && (stat?.regular == true || stat?.directory == true),
                 onClick = { importer.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Upload, "上传") }
             if (stat?.regular == true) IconButton(enabled = !busy, onClick = {
@@ -262,7 +293,7 @@ private fun FilesBrowser(peer: JSONObject) {
             TextButton(enabled = !busy, onClick = { readAttempt++ }) { Text("重试") }
         }
         if (stat?.directory == true) key(path, retry) {
-            DirectoryList(peer, path, names, next, busy || readError.isNotEmpty() || jump != null || upload != null,
+            DirectoryList(peer, path, names, next, busy || readError.isNotEmpty() || jump != null || upload != null || newFolder,
                 enabled = !transferring, onNext = { cursor = it }, onOpen = { path = it })
         } else if (stat?.regular == true) {
             if (stat!!.size in 1..8388608L && path.substringAfterLast('.').lowercase() in listOf("png", "jpg", "jpeg", "webp", "gif")) {
@@ -303,6 +334,70 @@ private fun FilesBrowser(peer: JSONObject) {
 }
 
 @Composable
+internal fun NewFolderDialog(
+    parent: String, busy: Boolean, onDismiss: () -> Unit, create: suspend (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+    var name by rememberSaveable(parent) { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var failure by remember(name) { mutableStateOf<String?>(null) }
+    val invalid = folderNameError(parent, name)
+    val message = failure ?: invalid?.takeIf { name.isNotEmpty() }
+    fun submit() {
+        if (busy || creating || folderNameError(parent, name) != null) return
+        val target = deviceChildPath(parent, name)
+        creating = true
+        failure = null
+        scope.launch {
+            try {
+                create(target)
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: WirelessFiles.FileError) {
+                failure = when (e.errno) {
+                    17L -> "已存在同名文件或文件夹，请换个名称"
+                    1L, 13L -> "没有权限在此目录创建文件夹"
+                    28L -> "设备存储空间不足"
+                    30L -> "此目录只读"
+                    36L -> "文件夹名称或路径过长"
+                    else -> e.message
+                }
+            } catch (e: Exception) {
+                failure = e.localizedMessage ?: "创建文件夹失败"
+            } finally {
+                creating = false
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!creating) onDismiss() },
+        title = { Text("新建文件夹") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(parent, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                    label = { Text("文件夹名称") }, singleLine = true, enabled = !creating,
+                    isError = message != null,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }))
+                if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
+                if (creating) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("通过蓝牙在当前目录创建。", style = MaterialTheme.typography.bodySmall)
+                LaunchedEffect(Unit) { focus.requestFocus() }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && !creating && invalid == null, onClick = ::submit) {
+                Text(if (creating) "创建中…" else "创建")
+            }
+        },
+        dismissButton = { TextButton(enabled = !creating, onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+@Composable
 private fun PathBar(path: String, enabled: Boolean, open: (String) -> Unit, edit: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(enabled = enabled && path != "/", onClick = {
@@ -338,7 +433,6 @@ private fun DirectoryList(
 ) {
     val state = rememberLazyListState()
     val metadata = remember { mutableStateMapOf<String, WirelessFiles.Stat?>() }
-    fun child(name: String) = path.trimEnd('/') + "/" + name
     val nearEnd by remember(names.size, next, paused) {
         derivedStateOf {
             shouldLoadDirectory(names.size, state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1, next, paused)
@@ -355,7 +449,7 @@ private fun DirectoryList(
                 delay(150)
                 for (name in visible) {
                     if (metadata.containsKey(name)) continue
-                    metadata[name] = try { withBleFiles(peer) { it.stat(child(name)) } }
+                    metadata[name] = try { withBleFiles(peer) { it.stat(deviceChildPath(path, name)) } }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { null }
                 }
@@ -366,7 +460,7 @@ private fun DirectoryList(
         items(names, key = { it }) { name ->
             val info = metadata[name]
             val folder = info?.directory == true
-            Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onOpen(child(name)) }
+            Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onOpen(deviceChildPath(path, name)) }
                 .heightIn(min = 56.dp).padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(when {
