@@ -20,6 +20,23 @@ import java.nio.ByteBuffer
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+internal inline fun spacedGlyphs(
+    text: String, letterSpace: Int, widthOf: (Int) -> Int, draw: (Int, Int) -> Unit,
+): Int {
+    var x = 0
+    var hasAdvance = false
+    for (cp in text.codePointsList()) {
+        val width = widthOf(cp)
+        if (width > 0 && hasAdvance) x += letterSpace
+        draw(cp, x)
+        if (width > 0) {
+            x += width
+            hasAdvance = true
+        }
+    }
+    return x
+}
+
 internal class AndroidGlyphRasterizer(assets: AssetManager) : GlyphRasterizer {
     private val displayTypeface: Typeface = runCatching {
         Typeface.createFromAsset(assets, "material_editor/fonts/BebasNeue.otf")
@@ -84,17 +101,7 @@ internal class AndroidGlyphRasterizer(assets: AssetManager) : GlyphRasterizer {
             configurePaint(role, px)
             return paint.measureText(text).roundToInt()
         }
-        var width = 0
-        var count = 0
-        for (cp in text.codePointsList()) {
-            val w = measureGlyphWidth(cp, role, px)
-            if (w > 0) {
-                width += w + letterSpace
-                count++
-            }
-        }
-        if (count > 0 && width > 0) width -= letterSpace
-        return width
+        return spacedGlyphs(text, letterSpace, { measureGlyphWidth(it, role, px) }) { _, _ -> }
     }
 
     @Synchronized
@@ -115,12 +122,9 @@ internal class AndroidGlyphRasterizer(assets: AssetManager) : GlyphRasterizer {
         if (letterSpace == 0) {
             canvas.drawText(text, 0f, ascent.toFloat(), paint)
         } else {
-            var x = 0f
-            for (cp in text.codePointsList()) {
-                val ch = String(Character.toChars(cp))
+            spacedGlyphs(text, letterSpace, { measureGlyphWidth(it, role, px) }) { cp, x ->
                 configurePaint(role, px)
-                canvas.drawText(ch, x, ascent.toFloat(), paint)
-                x += measureGlyphWidth(cp, role, px) + letterSpace
+                canvas.drawText(String(Character.toChars(cp)), x.toFloat(), ascent.toFloat(), paint)
             }
         }
 

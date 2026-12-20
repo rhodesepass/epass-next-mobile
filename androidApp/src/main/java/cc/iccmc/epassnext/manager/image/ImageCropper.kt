@@ -15,6 +15,7 @@ import androidx.exifinterface.media.ExifInterface
 import cc.iccmc.epassnext.manager.model.MaterialCropCalculator
 import cc.iccmc.epassnext.manager.model.MaterialResolution
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -31,16 +32,29 @@ object ImageCropper {
     data class Loaded(val bitmap: Bitmap, val width: Int, val height: Int)
 
     fun load(context: Context, uri: Uri): Loaded {
-        val resolver = context.contentResolver
-        val bytes = openOrThrow(resolver, uri).use { it.readBytes() }
+        return withImageSource(context.cacheDir, { openOrThrow(context.contentResolver, uri) }, ::decode)
+    }
 
+    // A picker may grant a single non-seekable stream. Snapshot it once on
+    // disk so bounds, EXIF and sampled pixels all refer to the same bytes.
+    internal fun <T> withImageSource(directory: File, open: () -> InputStream, read: (File) -> T): T {
+        val source = File.createTempFile("crop-", ".tmp", directory)
+        try {
+            open().use { input -> source.outputStream().use { output -> input.copyTo(output, 64 * 1024) } }
+            return read(source)
+        } finally {
+            source.delete()
+        }
+    }
+
+    private fun decode(source: File): Loaded {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        BitmapFactory.decodeFile(source.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw IllegalArgumentException("无法读取图片尺寸")
         }
 
-        val rotation = exifRotation(bytes)
+        val rotation = exifRotation(source)
         val swap = rotation == 90 || rotation == 270
         val srcW = if (swap) bounds.outHeight else bounds.outWidth
         val srcH = if (swap) bounds.outWidth else bounds.outHeight
@@ -49,7 +63,7 @@ object ImageCropper {
             inSampleSize = calculateInSampleSize(srcW, srcH, MAX_WORK_DIM)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+        val decoded = BitmapFactory.decodeFile(source.absolutePath, decodeOpts)
             ?: throw IllegalArgumentException("无法解码图片")
 
         val oriented = if (rotation != 0) {
@@ -166,8 +180,8 @@ object ImageCropper {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd)
     }
 
-    private fun exifRotation(bytes: ByteArray): Int {
-        val orientation = ExifInterface(bytes.inputStream()).getAttributeInt(
+    private fun exifRotation(source: File): Int {
+        val orientation = ExifInterface(source.absolutePath).getAttributeInt(
             ExifInterface.TAG_ORIENTATION,
             ExifInterface.ORIENTATION_UNDEFINED,
         )
@@ -179,9 +193,9 @@ object ImageCropper {
         }
     }
 
-    private fun calculateInSampleSize(srcW: Int, srcH: Int, maxDim: Int): Int {
+    internal fun calculateInSampleSize(srcW: Int, srcH: Int, maxDim: Int): Int {
         var inSampleSize = 1
-        while (srcW / (inSampleSize * 2) >= maxDim || srcH / (inSampleSize * 2) >= maxDim) {
+        while (max(srcW, srcH).toLong() > maxDim.toLong() * inSampleSize) {
             inSampleSize *= 2
         }
         return max(1, inSampleSize)

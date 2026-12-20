@@ -12,6 +12,18 @@ import java.io.File
 import kotlin.math.roundToInt
 
 class PassEngineTest {
+    @Test fun zeroAdvanceMarksDoNotInsertAdditionalSpacingOrClipTheLastGlyph() {
+        for (text in listOf("AB", "ÁB", "A\u0301B", "A\u0301\u0300B")) {
+            val positions = mutableListOf<Int>()
+            val width = spacedGlyphs(text, 4, { if (it in 0x300..0x36f) 0 else 10 }) { cp, x ->
+                if (cp !in 0x300..0x36f) positions += x
+            }
+            assertEquals(listOf(0, 14), positions)
+            assertEquals(24, width)
+            assertEquals(width, positions.last() + 10)
+        }
+    }
+
     private val fakeRasterizer = object : GlyphRasterizer {
         override fun hasGlyph(cp: Int, role: FontRole, px: Int): Boolean {
             if (cp < 0x20 || cp in 0x10000 until 0x20000) return false
