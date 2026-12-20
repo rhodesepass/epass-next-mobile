@@ -43,12 +43,16 @@ internal data class InstallState(
     val removal: JSONObject? = null,
     val card: PackageCard? = null,
     val deviceVersion: String? = null,
+    val owner: String? = null,
     val remote: RepoSelection? = null,
     val message: String = "",
     val percent: Int? = null,
 ) {
     val storage get() = removal?.getString("source") ?: if (card != null) "sd" else "nand"
     val running get() = phase == InstallPhase.OPENING || phase == InstallPhase.WORKING
+
+    fun versionFor(device: String?) = deviceVersion?.takeIf { !device.isNullOrBlank() && owner == device }
+    fun mayRemoveOn(device: String?) = removal == null || (!device.isNullOrBlank() && owner == device)
 }
 
 internal data class InstallTarget(val name: String, val current: String?, val downgrade: Boolean)

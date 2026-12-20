@@ -20,7 +20,19 @@ import java.util.UUID
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
+internal fun canPollPackage(owner: String?, device: String?) = !owner.isNullOrBlank() && owner == device
+
+internal suspend fun refreshAfterPackage(
+    invalidate: () -> Unit, read: suspend () -> InstallCatalog,
+): InstallCatalog {
+    // A committed operation invalidates the previous catalog before even a
+    // timeout or a cancellation can interrupt the follow-up request.
+    invalidate()
+    return read()
+}
+
 internal interface PackageConnection {
+    val deviceId: String
     suspend fun catalog(): InstallCatalog
     suspend fun readIcon(path: String, limit: Int): ByteArray
     suspend fun withWifi(action: suspend (LibraryDevice) -> Unit)
@@ -45,6 +57,7 @@ internal fun rememberPackageConnection(): PackageConnection? {
     val peer = NextWireless.identity ?: return null
     return remember(context, peer) {
         object : PackageConnection {
+            override val deviceId = peer.getString("device_id")
             override suspend fun catalog() = readInstallCatalog(
                 { withBleFiles(peer) { it.readRange(BOOT_ID, 0, 37) } },
                 { readBleCatalog(peer) },
@@ -197,6 +210,10 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
     var status by remember(connection) { mutableStateOf("") }
     var reading by remember(connection) { mutableStateOf(false) }
     var job by rememberSaveable { mutableStateOf<String?>(null) }
+    var jobOwner by rememberSaveable { mutableStateOf<String?>(null) }
+    val deviceId = connection?.deviceId
+    val originalDevice = canPollPackage(jobOwner, deviceId)
+    val jobHint = if (originalDevice) "请先查询上次任务。" else "请重新连接原通行证，查询上次任务。"
     var dialog by remember { mutableStateOf<InstallState?>(null) }
     var opening by remember { mutableStateOf<Job?>(null) }
     var picker by remember { mutableStateOf(false) }
@@ -307,8 +324,9 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
     }
 
     fun runJob(state: InstallState, target: InstallTarget?, resume: String? = null) {
-        if (!enabled || dialog?.running == true) return
-        if (resume == null && listing == null) return
+        if (!enabled || dialog?.running == true || deviceId.isNullOrBlank()) return
+        if (resume != null && (!originalDevice || job != resume)) return
+        if (resume == null && (job != null || listing == null || !state.mayRemoveOn(deviceId))) return
         val removing = state.removal != null
         val working = state.copy(phase = InstallPhase.WORKING,
             info = state.info?.let { it.copy(name = target?.name ?: it.name) })
@@ -329,6 +347,7 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                 val id = resume ?: UUID.randomUUID().toString().replace("-", "")
                 if (resume == null) {
                     packages.submit(id, state, target, onSubmit = {
+                        jobOwner = deviceId
                         job = id
                         update(if (removing) "正在移除…" else "正在安装…")
                     }) { pos, length ->
@@ -337,9 +356,8 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                     }
                 }
                 val result = packages.poll(id)
-                // A successful job invalidates the old actions even if the next read is cancelled.
-                listing = null
                 job = null
+                jobOwner = null
                 val what = if (system) "系统组件" else "应用"
                 val label = when {
                     result.getJSONObject("request").getString("action") == "remove" -> "已移除"
@@ -350,13 +368,14 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                 val message = if (state.info == null && state.removal == null)
                     "${result.optString("name", what)}$label。" else "$what$label。"
                 try {
-                    listing = packages.catalog()
+                    listing = refreshAfterPackage({ listing = null }, packages::catalog)
                     status = ""
                 } catch (e: CancellationException) {
                     if (e !is TimeoutCancellationException) throw e
                     status = "读取列表超时，请刷新。"
                 } catch (_: Exception) { status = "未能更新列表，请刷新。" }
-                dialog = working.copy(phase = InstallPhase.DONE, file = null, message = message + status)
+                dialog = working.copy(phase = InstallPhase.DONE, file = null,
+                    message = message + status.takeIf { listing == null }.orEmpty())
             }
             try {
                 requireNotNull(connection).withWifi(::work)
@@ -364,7 +383,7 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                 job = null
                 if (state.file != null && state.info?.pkg == e.result.optString("package") &&
                     state.info.version == e.result.optString("version")) {
-                    dialog = state.copy(phase = InstallPhase.CONFIRM, deviceVersion = e.result.getString("currentVersion"))
+                    dialog = state.copy(phase = InstallPhase.CONFIRM, deviceVersion = e.result.getString("currentVersion"), owner = deviceId)
                 } else fail("设备版本已改变，请重新选择软件包。")
             } catch (e: CompletedJobError) { job = null; fail(e.message.orEmpty()) }
             catch (e: TimeoutCancellationException) { fail(if (job == null) "连接超时，请重试。" else "设备未返回结果，请重新连接后查询任务。") }
@@ -375,21 +394,27 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
     }
 
     dialog?.let { state ->
-        val check = remember(state, data, card) {
+        val check = remember(state, data, card, deviceId, job) {
             runCatching {
                 if (state.phase != InstallPhase.CONFIRM) return@runCatching null
+                check(job == null) { jobHint }
+                check(!connected || state.mayRemoveOn(deviceId)) { "设备已改变，请重新选择要移除的应用。" }
                 if (state.storage == "sd" && data != null) {
                     require(card != null && state.card == card) { "设备已重启或 SD 卡已改变，请刷新后重新选择。" }
                 }
-                state.info?.target(data, system, state.storage, state.deviceVersion)
+                state.info?.target(data, system, state.storage, state.versionFor(deviceId))
             }
         }
         val target = check.getOrNull()
         val failure = check.exceptionOrNull()?.message ?: status.takeIf {
             state.phase == InstallPhase.CONFIRM && connected && data == null && !reading && it.isNotBlank()
         }
-        val display = if (failure == null) state else InstallState(InstallPhase.FAILED, message = failure)
-        val pending = job?.takeIf { state.phase == InstallPhase.FAILED && failure == null }
+        val display = when {
+            failure != null -> InstallState(InstallPhase.FAILED, message = failure)
+            job != null && !originalDevice && state.phase == InstallPhase.FAILED -> state.copy(message = jobHint)
+            else -> state
+        }
+        val pending = job?.takeIf { originalDevice && state.phase == InstallPhase.FAILED && failure == null }
         PackageInstaller(display, system, connection, target,
             canChooseStorage = !system && state.info?.sd == true && card != null,
             ready = enabled && (state.phase != InstallPhase.CONFIRM || data != null),
@@ -399,6 +424,12 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
             onPoll = if (pending == null) null else ({ runJob(state, null, pending) }))
     }
     if (picker) BlePicker { picker = false }
+    if (!busy && job != null && dialog == null) {
+        Text(jobHint)
+        TextButton(enabled = enabled && originalDevice, onClick = {
+            runJob(InstallState(InstallPhase.WORKING), null, job)
+        }) { Text("查询上次任务") }
+    }
     if (system) {
         SystemUpdates(source, data, connected, busy, status, onConnect = { picker = true },
             refresh = { listing = null; readCatalog() }, onLocalPackage = { pick.launch(arrayOf("*/*")) },
@@ -429,9 +460,6 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
             if (data == null && status.isNotBlank()) {
                 TextButton(enabled = enabled, onClick = { readCatalog() }) { Text("重新读取设备") }
             }
-            if (!busy && job != null && dialog == null) TextButton(enabled = enabled, onClick = {
-                runJob(InstallState(InstallPhase.WORKING), null, job)
-            }) { Text("查询上次任务") }
             data?.let { catalog ->
                 if (system) {
                     val fw = catalog.getJSONObject("firmware")
@@ -469,7 +497,7 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                             Text("${packageStorage(src)} · $state", style = MaterialTheme.typography.bodySmall)
                         }
                         if (src == "nand" || src == "sd") TextButton(enabled = enabled && (src != "sd" || card != null),
-                            onClick = { dialog = InstallState(InstallPhase.CONFIRM, removal = row,
+                            onClick = { dialog = InstallState(InstallPhase.CONFIRM, removal = row, owner = deviceId,
                                 card = if (src == "sd") card else null) }) { Text("移除") }
                     }
                 }

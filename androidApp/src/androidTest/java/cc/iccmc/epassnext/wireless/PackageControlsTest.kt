@@ -46,6 +46,7 @@ class PackageControlsTest {
     }
 
     private class Fixture(val oldCatalog: Boolean = false) : LibraryDevice, PackageConnection {
+        override val deviceId = "fixture"
         override suspend fun catalog() = InstallCatalog(JSONObject(downloadFileBytes(PACKAGE_CATALOG).decodeToString()), boot)
         override suspend fun readIcon(path: String, limit: Int) = downloadFileBytes(path).also { require(it.size <= limit) }
         override suspend fun withWifi(action: suspend (LibraryDevice) -> Unit) = action(this)
