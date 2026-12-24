@@ -1,5 +1,8 @@
 package cc.iccmc.epassnext.wireless
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -9,7 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,8 +31,10 @@ class TerminalCursorTest {
         val output = mutableStateOf(terminal.snapshot())
         val connected = mutableStateOf(true)
         val inputs = mutableIntStateOf(0)
+        lateinit var view: View
         ui.mainClock.autoAdvance = false
         ui.setContent {
+            view = LocalView.current
             Box(Modifier.size(200.dp, 64.dp).background(Color.White).testTag("terminal")) {
                 CompositionLocalProvider(LocalContentColor provides Color.Black) {
                     TerminalOutput(output.value, connected.value, inputs.intValue, follow = false)
@@ -37,8 +42,16 @@ class TerminalCursorTest {
             }
         }
         fun frame(ms: Long = 64) = ui.run {
+            waitForIdle()
             mainClock.advanceTimeBy(ms)
-            onNodeWithTag("terminal").captureToImage().asAndroidBitmap()
+            val bounds = onNodeWithTag("terminal").fetchSemanticsNode().boundsInRoot
+            runOnIdle {
+                val image = Bitmap.createBitmap(bounds.width.toInt(), bounds.height.toInt(), Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(image)
+                canvas.translate(-bounds.left, -bounds.top)
+                view.draw(canvas)
+                image
+            }
         }
         val on = frame()
         val off = frame(500)
