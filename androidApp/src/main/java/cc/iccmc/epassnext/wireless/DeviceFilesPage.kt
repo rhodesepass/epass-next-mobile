@@ -15,7 +15,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,18 +86,13 @@ private suspend fun uploadDocument(
 ) = withContext(Dispatchers.IO) {
     var handle: WirelessFiles.Upload? = null
     var cache: File? = null
+    val renewal = UploadRenewal(this) { temporary ->
+        withBleFiles(peer) { it.refreshUpload(temporary) }
+    }
     try {
         val target = withBleFiles(peer) { files ->
-            // The return from withBleFiles can itself be cancelled.
-            files.beginDeviceUpload(path).also { handle = it.handle }
-        }
-        // A document provider or the system's hotspot prompt can take longer
-        // than the server's 120 s lease. Stop polling before writing or renaming.
-        val keepAlive = launch {
-            while (true) {
-                delay(45_000)
-                withBleFiles(peer) { it.refreshUpload(target.handle.temporary) }
-            }
+            // Capture ownership even if returning from withBleFiles is cancelled.
+            files.beginDeviceUpload(path, renewal) { handle = it }
         }
         suspend fun send(wifi: WirelessFiles?) {
             val checked = wifi?.confirmDeviceUpload(target) ?: withBleFiles(peer) { it.confirmDeviceUpload(target) }
@@ -136,24 +130,18 @@ private suspend fun uploadDocument(
             }
             if (needsFileWifi(size) && wifi == null) {
                 withWifiFiles(context, peer) {
-                    keepAlive.cancelAndJoin()
                     write(it)
                 }
             } else {
-                keepAlive.cancelAndJoin()
                 if (wifi != null && needsFileWifi(size)) write(wifi) else withBleFiles(peer, ::write)
             }
         }
-        try {
-            // Reuse a large original's Wi-Fi connection for both content checks.
-            if (needsFileWifi(target.original?.size ?: 0L)) withWifiFiles(context, peer) { send(it) }
-            else send(null)
-        } finally {
-            keepAlive.cancel()
-        }
+        // Reuse a large original's Wi-Fi connection for both content checks.
+        if (needsFileWifi(target.original?.size ?: 0L)) withWifiFiles(context, peer) { send(it) }
+        else send(null)
     } finally {
-        cache?.delete()
         runCatching { handle?.discard() }
+        cache?.delete()
     }
 }
 
