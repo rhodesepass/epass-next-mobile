@@ -43,6 +43,9 @@ final class DisplayStream {
             start = next;
         }
         if (slices == 0) return;
+        // Converting three-byte Annex B start codes to four-byte lengths can
+        // push a legal input over the wire limit. Reject it before sending CFG1.
+        if (au.size() > MAX_AU) throw incompatible("单帧超过 1 MiB");
         if (!configured) {
             packet("CFG1", configuration());
             configured = true;

@@ -22,6 +22,21 @@ class DeviceFeaturesTest {
         assertThrows(IllegalArgumentException::class.java) { needsFileWifi(-1) }
     }
 
+    @Test fun menuAndClockRefreshIndependently() = runBlocking {
+        for (failMenu in listOf(false, true)) {
+            for (failClock in listOf(false, true)) {
+                val calls = mutableListOf<String>()
+                val warning = refreshSettings(
+                    { calls += "settings"; if (failMenu) error("menu") },
+                    { calls += "clock"; if (failClock) error("clock") },
+                )
+                assertEquals(listOf("settings", "clock"), calls)
+                assertEquals(failMenu, "菜单" in warning)
+                assertEquals(failClock, "时间" in warning)
+            }
+        }
+    }
+
     @Test fun settingsReadAndWriteRequireValidValuesAndReceipt() {
         val values = byteArrayOf(5, 0, 1, 0, 2, 4, 1, 0)
         var calls = 0

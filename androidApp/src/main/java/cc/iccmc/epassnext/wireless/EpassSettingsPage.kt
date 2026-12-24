@@ -91,6 +91,24 @@ private fun SettingSwitch(label: String, checked: Boolean, enabled: Boolean, cha
     }
 }
 
+internal suspend fun refreshSettings(
+    menu: suspend () -> Unit, clock: suspend () -> Unit,
+): String {
+    val errors = mutableListOf<String>()
+    suspend fun attempt(label: String, read: suspend () -> Unit) {
+        try {
+            read()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+            errors.add("${label}读取失败，请刷新核对")
+        }
+    }
+    attempt("菜单设置", menu)
+    attempt("时间设置", clock)
+    return errors.joinToString("，")
+}
+
 @Composable
 internal fun EpassSettingsPage(onBack: () -> Unit, open: (String) -> Unit) {
     val peer = NextWireless.identity
@@ -113,11 +131,21 @@ internal fun EpassSettingsPage(onBack: () -> Unit, open: (String) -> Unit) {
         }
     }
     fun refresh() = request { selected ->
-        clock = DeviceClock.parse(deviceCommand(selected, "time-status"))
-        settings = withBleFiles(selected) { it.menuSettings() }
+        settings = null
+        clock = null
+        message = refreshSettings(
+            menu = { settings = withBleFiles(selected) { it.menuSettings() } },
+            clock = { clock = DeviceClock.parse(deviceCommand(selected, "time-status")) },
+        )
     }
     fun set(field: MenuField, value: Int) = request { selected ->
-        settings = withBleFiles(selected) { it.menuSettings(field, value) }
+        settings = null
+        try {
+            settings = withBleFiles(selected) { it.menuSettings(field, value) }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            throw IllegalStateException("设置写入未确认，当前值未知，请刷新核对", e)
+        }
         if (field == MenuField.Boot) message = "启动选项已保存，关机再开机生效。"
     }
     LaunchedEffect(peer, NextWireless.busy) { if (settings == null) refresh() }
@@ -183,6 +211,7 @@ internal fun EpassSettingsPage(onBack: () -> Unit, open: (String) -> Unit) {
                 Text(if (time.valid) date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm XXX")) else "设备时间未设置")
                 SettingSwitch("连接时自动校时", time.automatic, enabled) { automatic ->
                     request { selected ->
+                        clock = null
                         deviceCommand(selected, "time-policy " + if (automatic) "1" else "0")
                         clock = DeviceClock.parse(deviceCommand(selected, "time-status"))
                         check(clock?.automatic == automatic) { "设备未确认校时设置" }
@@ -191,6 +220,7 @@ internal fun EpassSettingsPage(onBack: () -> Unit, open: (String) -> Unit) {
                 Row {
                     TextButton(enabled = enabled, onClick = {
                         request { selected ->
+                            clock = null
                             clock = syncWirelessClock(true) { deviceCommand(selected, it) }
                         }
                     }) { Text("同步手机时间") }
@@ -199,6 +229,7 @@ internal fun EpassSettingsPage(onBack: () -> Unit, open: (String) -> Unit) {
                             TimePickerDialog(context, { _, hour, minute ->
                                 request { selected ->
                                     val target = OffsetDateTime.of(year, month + 1, day, hour, minute, 0, 0, offset)
+                                    clock = null
                                     clock = syncDeviceClock(true, target.toEpochSecond(), time.offsetMinutes) {
                                         deviceCommand(selected, it)
                                     }

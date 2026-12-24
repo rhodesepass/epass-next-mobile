@@ -348,7 +348,10 @@ class WirelessFiles(
         }
     }
 
-    fun beginUpload(path: String, guarded: Boolean = false): Upload {
+    fun beginUpload(path: String, guarded: Boolean = false): Upload = beginUpload(path, guarded) {}
+
+    /** Also runs before an automatic rollback inside writeAtomicFrom. */
+    fun beginUpload(path: String, guarded: Boolean, beforeDiscard: () -> Unit): Upload {
         require(path.substringAfterLast('/').let { it.isNotEmpty() && it != "." && it != ".." }) { "请选择目标文件" }
         require(fitsAtomicPath(path)) { "设备文件路径太长" }
         val temporary = path.substringBeforeLast('/') + TEMP_PREFIX + Random.nextLong().toULong().toString(16)
@@ -358,7 +361,11 @@ class WirelessFiles(
             data = destination, send = uploadControl?.create ?: exchange)
         val original = reply.data.takeIf { it.isNotEmpty() }?.let { decodeStat(it) }
         return Upload(path, temporary, guarded, original) {
-            call(if (guarded) 22 else 6, temporary, send = uploadControl?.discard ?: exchange)
+            try {
+                beforeDiscard()
+            } finally {
+                call(if (guarded) 22 else 6, temporary, send = uploadControl?.discard ?: exchange)
+            }
         }
     }
 

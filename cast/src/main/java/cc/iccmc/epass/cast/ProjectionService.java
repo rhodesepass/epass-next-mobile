@@ -22,9 +22,13 @@ public final class ProjectionService extends Service {
     private volatile long progress;
     private final Socket socket = new Socket();
     private boolean launched;
+    private boolean finished; // main thread
+    private final Runnable stopTimeout = () -> finishSession("已停止投屏，未收到设备的结束回执。", null);
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
-            if (SystemClock.elapsedRealtime() - progress > 10000) closeSocket();
+            if (stopping || finished) return;
+            if (SystemClock.elapsedRealtime() - progress > 10000)
+                finishSession("投屏超时，请确认 ePass 无线副屏已打开，网络可达。", null);
             else app.main.postDelayed(this, 1000);
         }
     };
@@ -59,6 +63,7 @@ public final class ProjectionService extends Service {
                 .addAction(new Notification.Action.Builder(null, "停止投屏", end).build()).build();
         try { startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION); }
         catch (RuntimeException e) {
+            finished = true;
             app.casting = false;
             if (managedOwner != null && app.managed == managedOwner) app.reset();
             app.show("系统拒绝启动屏幕共享服务。");
@@ -76,16 +81,17 @@ public final class ProjectionService extends Service {
     }
 
     private void requestStop() {
+        if (finished) return;
         if (app.routeFailure != null) {
-            stopping = true;
-            closeSocket();
+            stopTimeout.run();
             return;
         }
         if (stopping) return;
         stopping = true;
+        app.main.removeCallbacks(watchdog);
         // 写入可能被 TCP 背压阻塞，先留时间发送 END1 和接收板端的翻页回执。
         app.show("正在结束投屏，等待 ePass 回执…");
-        app.main.postDelayed(this::closeSocket, 9000);
+        app.main.postDelayed(stopTimeout, 9000);
     }
 
     private void closeSocket() { try { socket.close(); } catch (IOException ignored) {} }
@@ -203,25 +209,39 @@ public final class ProjectionService extends Service {
         } finally {
             stopping = true;
             closeSocket();
-            if (screen != null) screen.release();
-            if (codec != null) codec.release();
-            if (surface != null) surface.release();
-            if (software != null) software.close();
-            if (projection != null) projection.stop();
+            // MediaCodec.release and VirtualDisplay.release can block indefinitely.
+            // The network and input owner must be released independently on main.
             String message = summary;
             DeviceClient.Problem problem = failure;
-            app.main.post(() -> {
-                app.main.removeCallbacks(watchdog);
-                app.casting = false;
-                if (app.managed != null || (app.observer == null && (app.joinSsid != null || app.usesSystemNetwork()))) app.reset();
-                if (app.routeFailure != null) {
-                    app.show(app.routeFailure);
-                    app.routeFailure = null;
-                } else if (problem != null) app.failure(problem);
-                else app.show(message);
-                stopForeground(STOP_FOREGROUND_REMOVE);
-                stopSelf();
-            });
+            ProjectionCleanup.release(() -> app.main.post(() -> finishSession(message, problem)),
+                projection == null ? null : projection::stop,
+                screen == null ? null : screen::release,
+                codec == null ? null : codec::release,
+                surface == null ? null : surface::release,
+                software == null ? null : software::close);
+        }
+    }
+
+    private void finishSession(String message, DeviceClient.Problem problem) {
+        if (finished) return;
+        finished = true;
+        stopping = true;
+        app.main.removeCallbacks(watchdog);
+        app.main.removeCallbacks(stopTimeout);
+        closeSocket();
+        try {
+            if (app.managed != null && app.managed != managedOwner) return;
+            app.casting = false;
+            if (app.managed != null || (app.observer == null && (app.joinSsid != null || app.usesSystemNetwork())))
+                app.reset();
+            if (app.routeFailure != null) {
+                app.show(app.routeFailure);
+                app.routeFailure = null;
+            } else if (problem != null) app.failure(problem);
+            else app.show(message);
+        } finally {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
         }
     }
 
@@ -275,11 +295,11 @@ public final class ProjectionService extends Service {
     }
 
     @Override public void onDestroy() {
-        stopping = true;
-        closeSocket();
-        app.main.removeCallbacks(watchdog);
-        if (managedOwner != null && app.managed == managedOwner) app.reset();
-        super.onDestroy();
+        try {
+            if (launched) finishSession("已停止投屏。", null);
+        } finally {
+            super.onDestroy();
+        }
     }
     @Override public IBinder onBind(Intent intent) { return null; }
 }

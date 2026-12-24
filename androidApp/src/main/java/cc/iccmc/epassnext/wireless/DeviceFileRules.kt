@@ -3,6 +3,14 @@ package cc.iccmc.epassnext.wireless
 import cc.iccmc.epassnext.manager.repository.DeviceNameIndex
 import cc.iccmc.epassnext.manager.repository.deviceNameError
 import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -92,18 +100,56 @@ internal fun WirelessFiles.createDeviceFolder(path: String) {
     mkdir(path)
 }
 
-internal class DeviceUpload(val handle: WirelessFiles.Upload, val original: WirelessFiles.Stat?)
+private val UPLOAD_REFRESH_INTERVAL = 45.seconds
+
+internal class UploadRenewal(
+    private val owner: CoroutineScope,
+    private val intervalMillis: Long = UPLOAD_REFRESH_INTERVAL.inWholeMilliseconds,
+    private val refresh: suspend (String) -> Unit,
+) {
+    private var task: Job? = null
+
+    fun start(temporary: String) {
+        check(task == null)
+        task = owner.launch(Dispatchers.IO) {
+            while (true) {
+                delay(intervalMillis)
+                refresh(temporary)
+            }
+        }
+    }
+
+    fun stop() {
+        val active = task ?: return
+        // EFS callbacks are synchronous on IO. An ATT request already in flight
+        // consumes its reply even after cancellation, including during rollback.
+        runBlocking { active.cancelAndJoin() }
+        task = null
+    }
+
+    fun beforeCommit() {
+        stop()
+        // The owner may have been cancelled while we drained the last request.
+        owner.ensureActive()
+    }
+}
+
+internal class DeviceUpload(
+    val handle: WirelessFiles.Upload, val original: WirelessFiles.Stat?, val renewal: UploadRenewal? = null,
+)
 
 internal class CheckedUpload(val upload: DeviceUpload, val digest: ByteArray?)
 
 private const val TARGET_CHANGED = "上传目标已变化，请刷新后重新确认"
 
-internal fun WirelessFiles.beginDeviceUpload(path: String): DeviceUpload {
+internal fun WirelessFiles.beginDeviceUpload(
+    path: String, renewal: UploadRenewal? = null, reservedUpload: (WirelessFiles.Upload) -> Unit = {},
+): DeviceUpload {
     uploadPathError(path)?.let { throw IllegalArgumentException(it) }
     // Bind the inode (or absence) and mount in the first device request.
     // A slower directory scan or transport change must not retarget this upload.
     val reserved = try {
-        beginUpload(path, guarded = true)
+        beginUpload(path, guarded = true) { renewal?.stop() }
     } catch (e: WirelessFiles.FileError) {
         if (e.errno != 38L && e.errno != 22L) throw e
         throw IllegalStateException("设备不支持安全上传，请更新 BMC 和文件服务", e)
@@ -113,9 +159,11 @@ internal fun WirelessFiles.beginDeviceUpload(path: String): DeviceUpload {
         throw IllegalStateException("无法绑定上传目标，请检查连接和 BMC、文件服务版本。${e.message.orEmpty()}", e)
     }
     try {
+        reservedUpload(reserved)
+        renewal?.start(reserved.temporary)
         val original = checkDeviceTarget(path, onPage = keepUploadAlive(reserved.temporary, TimeSource.Monotonic))
         check(original == reserved.original) { TARGET_CHANGED }
-        return DeviceUpload(reserved, original)
+        return DeviceUpload(reserved, original, renewal)
     } catch (failure: Exception) {
         runCatching { reserved.discard() }
         throw failure
@@ -135,7 +183,7 @@ internal fun WirelessFiles.refreshUpload(temporary: String) {
 private fun WirelessFiles.keepUploadAlive(temporary: String, clock: TimeSource): () -> Unit {
     var touched = clock.markNow()
     return {
-        if (touched.elapsedNow() >= 60.seconds) {
+        if (touched.elapsedNow() >= UPLOAD_REFRESH_INTERVAL) {
             refreshUpload(temporary)
             touched = clock.markNow()
         }
@@ -194,6 +242,7 @@ internal fun WirelessFiles.uploadDeviceFile(
         }
         writeAtomicFrom(handle, size, source, beforeRename = {
             verifier.recheckUploadTarget(target)
+            target.upload.renewal?.beforeCommit()
         }, progress = progress)
     } catch (e: WirelessFiles.FileError) {
         if (e.errno == 116L || e.errno == 17L) throw IllegalStateException(TARGET_CHANGED, e)

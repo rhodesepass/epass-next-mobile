@@ -3,8 +3,13 @@ package cc.iccmc.epassnext.wireless
 import cc.iccmc.epassnext.manager.repository.DeviceNameIndex
 import cc.iccmc.epassnext.manager.repository.deviceNameError
 import cc.iccmc.epassnext.manager.ui.fileErrorSummary
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder.LITTLE_ENDIAN
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import org.junit.Assert.*
@@ -61,6 +66,8 @@ class DeviceFileRulesTest {
         val entries = mutableListOf("first", "Case.txt", "Photoalbum.txt", "images")
         var error = 0
         var onList: () -> Unit = {}
+        var onFinish: () -> Unit = {}
+        var staged = byteArrayOf()
         val statPaths = mutableListOf<String>()
         val ops = mutableListOf<Int>()
         val files = WirelessFiles { frame ->
@@ -96,10 +103,19 @@ class DeviceFileRulesTest {
                     if (dest.substringAfterLast('/') in entries)
                         body = ByteBuffer.allocate(20).order(LITTLE_ENDIAN).putInt(16, 0x8000).array()
                 }
-                22, 21, 5 -> Unit
+                3 -> {
+                    staged = frame.copyOfRange(32 + header.getInt(28), frame.size)
+                    reply.putLong(16, staged.size.toLong()).putInt(24, staged.size)
+                }
+                2 -> {
+                    body = staged
+                    reply.putLong(16, body.size.toLong())
+                }
+                22, 21 -> onFinish()
+                5 -> Unit
                 else -> fail("Unexpected request $op")
             }
-            reply.putInt(24, body.size)
+            if (op != 3) reply.putInt(24, body.size)
             reply.array() + body
         }
     }
@@ -142,6 +158,92 @@ class DeviceFileRulesTest {
             device.files.uploadDeviceFile(oversized, 1L shl 32, source = { _, _ -> error("large") }) { _, _ -> }
         }
         assertEquals(listOf(22), device.ops)
+    }
+
+    @Test fun renewalCoversDirectoryChecksWriteAndReadback() = runBlocking {
+        val device = Device("/sd")
+        val ticks = SynchronousQueue<String>()
+        val renewal = UploadRenewal(this, 1) { ticks.offer(it) }
+        var temporary = ""
+        fun waitForRefresh() = assertEquals(temporary, ticks.poll(5, TimeUnit.SECONDS))
+        device.onList = ::waitForRefresh
+        val upload = device.files.beginDeviceUpload("/sd/new", renewal) {
+            assertEquals(listOf(20), device.ops)
+            temporary = it.temporary
+        }
+        val target = device.files.confirmDeviceUpload(upload)
+        device.files.uploadDeviceFile(target, 1, source = { _, _ ->
+            waitForRefresh()
+            byteArrayOf(7)
+        }) { _, _ -> waitForRefresh() }
+        assertEquals(listOf(20, 3, 2, 21), device.ops.filter { it != 1 && it != 4 })
+    }
+
+    @Test fun inFlightRenewalDrainsBeforeCommitOrRollback() = runBlocking {
+        for (phase in listOf("commit", "cancel", "listing", "readback")) {
+            val device = Device("/sd")
+            val started = CountDownLatch(1)
+            val draining = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val drained = CompletableDeferred<Unit>()
+            var finishedAfterDrain = false
+            device.onFinish = { finishedAfterDrain = drained.isCompleted }
+            val failure = IOException(phase)
+            device.onList = {
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                if (phase == "listing") throw failure
+            }
+            val writer = async(Dispatchers.IO) {
+                val renewal = UploadRenewal(this, 1) {
+                    try {
+                        started.countDown()
+                        awaitCancellation()
+                    } finally {
+                        // A sent ATT request must finish consuming its response.
+                        draining.complete(Unit)
+                        withContext(NonCancellable) {
+                            release.await()
+                            drained.complete(Unit)
+                        }
+                    }
+                }
+                val result = runCatching {
+                    val upload = device.files.beginDeviceUpload("/sd/new", renewal)
+                    val target = device.files.confirmDeviceUpload(upload)
+                    device.files.uploadDeviceFile(target, 1, source = { _, _ ->
+                        if (phase == "readback" && 2 in device.ops) throw failure
+                        byteArrayOf(7)
+                    }) { _, _ -> }
+                }
+                if (phase == "listing" || phase == "readback") assertSame(failure, result.exceptionOrNull())
+                else result.getOrThrow()
+            }
+            try {
+                withTimeout(5000) { draining.await() }
+                if (phase == "cancel") writer.cancel()
+            } finally {
+                release.complete(Unit)
+            }
+            if (phase == "cancel") writer.join() else writer.await()
+            assertTrue(phase, finishedAfterDrain)
+            assertEquals(phase, listOf(if (phase == "commit") 21 else 22), device.ops.filter { it == 21 || it == 22 })
+        }
+    }
+
+    @Test fun onlyMissingStagingStatReportsExpiredUpload() {
+        val device = Device("/sd")
+        val upload = device.files.beginDeviceUpload("/sd/new")
+        val target = device.files.confirmDeviceUpload(upload)
+        val missing = WirelessFiles.FileError(2)
+        device.onList = { throw missing }
+        assertSame(missing, assertThrows(WirelessFiles.FileError::class.java) {
+            device.files.uploadDeviceFile(target, 0, source = { _, _ -> error("empty") }) { _, _ -> }
+        })
+        assertEquals(22, device.ops.last())
+        val failure = assertThrows(IllegalStateException::class.java) {
+            device.files.refreshUpload(upload.handle.temporary)
+        }
+        assertTrue(failure.message!!.contains("临时文件已失效"))
     }
 
     @Test fun slowDirectoryRecheckKeepsOnlyTheActiveUploadAlive() {
