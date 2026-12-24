@@ -26,6 +26,17 @@ class DeviceFilesPageTest {
         for (path in listOf("", "root", "/root/..", "/sd//a", "/./a")) assertFalse(validDevicePath(path))
     }
 
+    @Test fun openPathChecksUtf8BytesIncludingSeparators() {
+        val parent = "/${"a".repeat(238)}".repeat(8)
+        for (name in listOf("abc", "图")) {
+            val path = "$parent/$name"
+            assertEquals(1916, path.encodeToByteArray().size)
+            assertTrue(validDevicePath(path))
+            assertFalse(validDevicePath("${path}1"))
+            assertEquals("设备路径过长", devicePathError("${path}1"))
+        }
+    }
+
     @Test fun onlyPrefetchNearTheEndOfAnIdleList() {
         assertFalse(shouldLoadDirectory(40, 34, 40L, false))
         assertTrue(shouldLoadDirectory(40, 35, 40L, false))
