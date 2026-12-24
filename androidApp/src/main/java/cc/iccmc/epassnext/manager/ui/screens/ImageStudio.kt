@@ -51,7 +51,7 @@ fun ImageStudio() {
     val capacity = status?.capacity ?: BootLogo.LIMIT
     val art = remember(photo, fill) { StudioArtwork(photo, fill) }
     var converted by remember(art, colors) { mutableStateOf<StudioLogo?>(null) }
-    var preview by remember(photo) { mutableStateOf<Bitmap?>(null) }
+    var preview by remember(photo, converted) { mutableStateOf<Bitmap?>(null) }
     val hasContent = photo != null
     val canEdit = !busy && !loading
 
@@ -163,17 +163,17 @@ fun ImageStudio() {
                 NextWireless.withManagementWifi(context) { device ->
                     val latest = withContext(Dispatchers.IO) { LogoStatus.parse(device.getLogo()) }
                     status = latest
-                    val upload = if (asset.gzip.size <= latest.capacity) asset else {
-                        withContext(Dispatchers.Default) { art.encodeLogo(colors, latest.capacity) }
+                    if (!latest.acceptsPreview(asset)) {
+                        converted = withContext(Dispatchers.Default) { art.encodeLogo(colors, latest.capacity) }
+                        return@withManagementWifi "设备容量已变化，尚未写入。请检查新预览后再次点写入"
                     }
-                    val written = withContext(Dispatchers.IO) { LogoStatus.parse(device.putLogo(upload.gzip)) }
-                    written.verify(upload)
-                    converted = upload
+                    val written = withContext(Dispatchers.IO) { LogoStatus.parse(device.putLogo(asset.gzip)) }
+                    written.verify(asset)
                     status = written
+                    "设备已确认长度与 CRC32，下次开机使用此 Logo"
                 }
-                "设备已确认长度与 CRC32，下次开机使用此 Logo"
             }
-        }, enabled = canEdit && converted != null && deviceId != null, modifier = Modifier.fillMaxWidth()) { Text("写入开机 Logo") }
+        }, enabled = canEdit && converted != null && preview != null && deviceId != null, modifier = Modifier.fillMaxWidth()) { Text("写入开机 Logo") }
         TextButton({ confirmReset = true }, enabled = canEdit && deviceId != null) { Text("恢复设备默认 Logo") }
         if (deviceId == null) Text("连接蓝牙设备后即可写入或恢复开机 Logo。", style = MaterialTheme.typography.bodySmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

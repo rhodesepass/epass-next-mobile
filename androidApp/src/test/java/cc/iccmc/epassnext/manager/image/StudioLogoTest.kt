@@ -37,6 +37,19 @@ class StudioLogoTest {
         }
     }
 
+    @Test fun smallerCapacityCannotPublishAnUnseenFallback() {
+        val random = Random(817)
+        val pixels = IntArray(480 * 480) { if (random.nextBoolean()) -1 else 0xff000000.toInt() }
+        val preview = StudioLogo.encode(pixels, 16, 65536)
+        val device = LogoStatus("default", 65536, 0, 0)
+        assertTrue(device.acceptsPreview(preview))
+        val smaller = device.copy(capacity = 1024)
+        assertFalse(smaller.acceptsPreview(preview))
+        val replacement = StudioLogo.encode(pixels, 16, smaller.capacity)
+        assertTrue(smaller.acceptsPreview(replacement))
+        assertFalse(preview.pixels.contentEquals(replacement.pixels))
+    }
+
     @Test fun singleColorFallbackDecodesAtTightCapacity() {
         val random = Random(17)
         val pixels = IntArray(BootLogo.WIDTH * BootLogo.HEIGHT) { random.nextInt() or (0xff shl 24) }

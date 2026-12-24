@@ -98,6 +98,8 @@ internal data class LogoStatus(val source: String, val capacity: Int, val gzipLe
         }
     }
 
+    fun acceptsPreview(asset: StudioLogo) = asset.gzip.size <= capacity
+
     fun verify(asset: StudioLogo) {
         check(source == "custom" && gzipLength == asset.gzip.size && crc == asset.crc) {
             "写入后的 Logo 长度或 CRC32 不匹配，请重新读取设备状态"
