@@ -84,6 +84,55 @@ public class ProtocolTest {
         assertThrows(IOException.class, () -> sender.accept(ByteBuffer.wrap(new byte[]{0,0,1,2,1,3,0,0,1,2,1,4})));
     }
 
+    @Test public void oversizeRepackedFirstFrameCannotSendAnOrphanConfiguration() throws Exception {
+        byte[] config = {0,0,0,1,64,1,1, 0,0,1,66,1,1,1,2,3,4,5,6,7,8,9,10,11,12,
+                0,0,0,1,68,1,1};
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        DisplayStream hardware = new DisplayStream(output);
+        hardware.accept(ByteBuffer.wrap(config));
+        byte[] frame = new byte[1024 * 1024];
+        Arrays.fill(frame, (byte) 1);
+        frame[0] = frame[1] = 0;
+        frame[3] = 38;
+        assertThrows(DeviceClient.Problem.class, () -> hardware.accept(ByteBuffer.wrap(frame)));
+        assertEquals(0, hardware.frames);
+        assertEquals(0, output.size());
+        DisplayStream software = new DisplayStream(output);
+        software.accept(ByteBuffer.wrap(config));
+        software.accept(ByteBuffer.wrap(new byte[]{0,0,1,38,1,42}));
+        DataInputStream wire = new DataInputStream(new ByteArrayInputStream(output.toByteArray()));
+        packet(wire, "CFG1");
+        packet(wire, "HEV1");
+        assertEquals(-1, wire.read());
+    }
+
+    @Test public void blockedDisplayReleaseCannotStrandTheConnection() throws Exception {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        CountDownLatch end = new CountDownLatch(1), blocked = new CountDownLatch(1), resume = new CountDownLatch(1);
+        try {
+            Future<?> task = executor.submit(() -> ProjectionCleanup.release(end::countDown, () -> {
+                blocked.countDown();
+                try { resume.await(); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }));
+            assertTrue(blocked.await(2, TimeUnit.SECONDS));
+            assertEquals(0, end.getCount());
+            assertFalse(task.isDone());
+            resume.countDown();
+            task.get(2, TimeUnit.SECONDS);
+        } finally {
+            resume.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test public void oneBrokenReleaseDoesNotSkipTheRemainingResources() {
+        StringBuilder releases = new StringBuilder();
+        ProjectionCleanup.release(() -> releases.append("finish"), null, () -> { throw new IllegalStateException(); },
+            () -> releases.append("surface"), () -> releases.append("projection"));
+        assertEquals("finishsurfaceprojection", releases.toString());
+    }
+
     @Test public void c3AcceptsAnEmptyPostAndUpgradesInTheResponse() throws Exception {
         ByteArrayOutputStream sent = new ByteArrayOutputStream();
         String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: epass-display/1\r\nConnection: Upgrade\r\n\r\n";
