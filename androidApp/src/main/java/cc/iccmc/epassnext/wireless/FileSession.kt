@@ -2,7 +2,16 @@ package cc.iccmc.epassnext.wireless
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+
+// The BMC has one file transaction slot for both radios. Queue BLE lease
+// refreshes between Wi-Fi batches, never behind a whole file or its rollback.
+internal class UploadChannel : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<UploadChannel>
+    val wire = ReentrantLock(true)
+}
 
 /** Keep peer checks on every frame, including rollback after the page has been closed. */
 internal fun sessionFiles(
@@ -11,12 +20,18 @@ internal fun sessionFiles(
     batch: (() -> WirelessFiles.Batch)? = null,
     exchange: (CoroutineContext, ByteArray) -> ByteArray,
 ): WirelessFiles {
+    val wire = owner[UploadChannel]?.wire
     fun <T> checked(context: CoroutineContext, action: () -> T): T {
-        context.ensureActive()
-        checkSession()
-        return action().also {
-            checkSession()
+        wire?.lock()
+        try {
             context.ensureActive()
+            checkSession()
+            return action().also {
+                checkSession()
+                context.ensureActive()
+            }
+        } finally {
+            wire?.unlock()
         }
     }
 

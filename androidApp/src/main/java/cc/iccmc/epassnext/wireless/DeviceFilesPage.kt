@@ -83,7 +83,7 @@ private suspend fun <T> withWifiFiles(context: Context, peer: JSONObject, action
 
 private suspend fun uploadDocument(
     context: Context, peer: JSONObject, uri: Uri, path: String, progress: (String, Float?) -> Unit,
-) = withContext(Dispatchers.IO) {
+) = withContext(Dispatchers.IO + UploadChannel()) {
     var handle: WirelessFiles.Upload? = null
     var cache: File? = null
     val renewal = UploadRenewal(this) { temporary ->

@@ -3,6 +3,8 @@ package cc.iccmc.epassnext.wireless
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder.LITTLE_ENDIAN
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -11,6 +13,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FileSessionTest {
+    @Test fun bluetoothRenewalWaitsForWifiBatchAndRunsAfterFailure() = runBlocking(UploadChannel()) {
+        val attempted = CountDownLatch(1)
+        val renewed = CountDownLatch(1)
+        val channel = requireNotNull(coroutineContext[UploadChannel])
+        val renewal = UploadRenewal(this, 1) { path ->
+            attempted.countDown()
+            sessionFiles(kotlin.coroutines.coroutineContext, {}) { _, request ->
+                assertEquals(1, request[6].toInt())
+                assertTrue(channel.wire.isHeldByCurrentThread)
+                renewed.countDown()
+                ByteBuffer.wrap(request.copyOf(32) + ByteArray(20)).order(LITTLE_ENDIAN)
+                    .putInt(24, 20).putInt(28, 0).putInt(48, 0x8000).array()
+            }.refreshUpload(path)
+        }
+        val batchError = IOException("batch failed")
+        val wifi = sessionFiles(coroutineContext, {}, batch = {
+            WirelessFiles.Batch(1948, 2) { _, _ ->
+                renewal.start("/sd/.epass-upload-1")
+                assertTrue(attempted.await(5, TimeUnit.SECONDS))
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (!channel.wire.hasQueuedThreads() && System.nanoTime() < deadline) Thread.sleep(1)
+                assertTrue(channel.wire.hasQueuedThreads())
+                assertEquals(1L, renewed.count)
+                throw batchError
+            }
+        }) { _, _ -> error("expected a batch") }
+        try {
+            assertSame(batchError, assertThrows(IOException::class.java) {
+                wifi.readTo("/sd/original", 8192) {}
+            })
+            assertTrue(renewed.await(5, TimeUnit.SECONDS))
+        } finally {
+            renewal.stop()
+        }
+    }
+
     private class Peer {
         val owner = Job()
         var selected = true
