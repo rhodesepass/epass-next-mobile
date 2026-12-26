@@ -17,7 +17,10 @@ import cc.iccmc.epassnext.wireless.WirelessFiles
 
 data class FileFailure(val operation: String, val path: String, val reason: String)
 
+private fun committed(operation: String) = operation == "上传后处理" || operation == "删除后重扫"
+
 internal fun fileErrorSummary(operation: String, reason: String): String {
+    if (committed(operation)) return reason
     val errno = Regex("""errno=(\d+)""").find(reason)?.groupValues?.get(1)
     return when (errno) {
         "1", "13" -> "没有操作权限"
@@ -58,7 +61,7 @@ internal fun FileOperationError(
     if (details) {
         AlertDialog(
             onDismissRequest = { details = false },
-            title = { Text("文件操作失败") },
+            title = { Text(if (committed(operation)) operation else "文件操作失败") },
             text = {
                 SelectionContainer {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,8 +69,9 @@ internal fun FileOperationError(
                         Text(operation)
                         Text("文件或路径", style = MaterialTheme.typography.titleSmall)
                         Text(path.ifBlank { "未选择文件" })
-                        Text("失败原因", style = MaterialTheme.typography.titleSmall)
+                        Text(if (committed(operation)) "提示" else "失败原因", style = MaterialTheme.typography.titleSmall)
                         Text(reason)
+                        if (committed(operation)) return@Column
                         Text("文件规范", style = MaterialTheme.typography.titleSmall)
                         Text("系统盘和数据盘使用相同规则。文件和每一级目录名最多 255 个 UTF-8 字节，常用汉字通常占 3 字节。")
                         Text("名称不能为空或只含空白，不能使用「.」或「..」，也不能以半角空格或英文句点结尾。")

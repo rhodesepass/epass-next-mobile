@@ -78,10 +78,10 @@ class DispImgViewModel(
         _images.value = emptyList()
         _cardMeta.value = emptyMap()
         store = RemoteDispImgStore(application, peer, application.cacheDir)
-        refresh()
+        refresh(rescan = false)
     }
 
-    fun refresh() {
+    fun refresh(rescan: Boolean = true) {
         val s = store ?: run {
             _images.value = emptyList()
             _cardMeta.value = emptyMap()
@@ -92,12 +92,13 @@ class DispImgViewModel(
             _isLoading.value = true
             _error.value = null
             try {
+                val warning = if (rescan) withContext(Dispatchers.IO) { s.rescan() } else null
                 val list = withContext(Dispatchers.IO) { s.list() }
                 if (s !== store || gen != refreshGeneration) return@launch
-                // A client can replace a file without changing its name or length.
                 _preview.value = null
                 _cardMeta.value = emptyMap()
                 _images.value = list
+                if (warning != null) _error.value = FileFailure("重扫扩列图", "/dispimg", warning)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -212,8 +213,12 @@ class DispImgViewModel(
                     }
                 }
                 if (s !== store) return@launch
-                _cardMeta.update { it + (name to meta) }
-                refresh()
+                // Show the committed item even when the subsequent scan or local cache failed.
+                _cardMeta.update { if (meta.thumbFile == null) it - name else it + (name to meta) }
+                _images.update { rows ->
+                    (rows.filterNot { it.name == name } + DispImgInfo(name, meta.sizeBytes)).sortedBy { it.name }
+                }
+                meta.warning?.let { _error.value = FileFailure("上传后处理", "/dispimg/$name", it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -283,8 +288,12 @@ class DispImgViewModel(
             _isLoading.value = true
             _error.value = null
             try {
-                withContext(Dispatchers.IO) { s.delete(name) }
+                val known = _cardMeta.value[name]?.digest
+                val warning = withContext(Dispatchers.IO) { s.delete(name, known) }
                 if (s === store) {
+                    refreshGeneration++
+                    if (_preview.value?.path == "/dispimg/$name") _preview.value = null
+                    warning?.let { _error.value = FileFailure("删除后重扫", "/dispimg/$name", it) }
                     _cardMeta.update { it - name }
                     _images.update { list -> list.filterNot { it.name == name } }
                 }
