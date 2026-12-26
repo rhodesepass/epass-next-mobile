@@ -40,6 +40,52 @@ class PackageRepositoryTest {
         assertNull(releases.versionsFor(device).current)
     }
 
+    @Test fun historyAndLatestRespectTheDeviceLayoutAndSelectedSource() {
+        val doc = JSONObject(data)
+        val rows = doc.getJSONArray("firmware")
+        val old = rows.getJSONObject(0)
+        old.getJSONObject("targets").put("bmc", hash)
+        val next = JSONObject(old.toString()).put("version", "2026.12.14").put("bmc_layout", 2)
+            .put("bmc_bytes", BMC_SLOT_SIZE).put("bmc", "new")
+        rows.put(next)
+        val repo = parseRepository(url, doc.toString())
+        val catalog = JSONObject("""{"schema":3,"abi":1,"firmware":{"platform":"srgncity","arch":"riscv64"}}""")
+        val unreported = BmcBoard(TEST_OWNER, "srgncity", "test-old", BmcLayout.UNREPORTED, null, false)
+        val migrated = unreported.copy(layout = BmcLayout.NEW, slot = "ota_0")
+        assertEquals("2026.12.13.1", repo.versionsFor(catalog, unreported, false).latest?.version)
+        assertEquals("2026.12.14", repo.versionsFor(catalog, unreported, true).latest?.version)
+        assertTrue(repo.versionsFor(catalog, migrated, true).history.isEmpty())
+        assertEquals(BMC_SLOT_SIZE, repo.versionsFor(catalog, migrated, true).latest?.bmcArtifact?.bytes)
+        assertNull(repo.versionsFor(catalog, migrated.copy(layout = BmcLayout.UNKNOWN), true).latest)
+        for (bad in listOf(0, BMC_SLOT_SIZE + 1, BMC_SLOT_SIZE.toString())) {
+            next.put("bmc_bytes", bad)
+            assertTrue(runCatching { parseRepository(url, doc.toString()) }.isFailure)
+        }
+        next.remove("bmc_bytes")
+        assertTrue(runCatching { parseRepository(url, doc.toString()) }.isFailure)
+    }
+
+    @Test fun usbInstalledCurrentFirmwareCanStillMigrateWithoutOfferingDowngrade() {
+        val parsed = parseRepository(url, data)
+        val entry = parsed.firmware.single().copy(bmc = "same-build", targets = setOf("boot", "rootfs", "bmc"),
+            bmcArtifact = BmcArtifact(BmcImageKind.NEW, LEGACY_BMC_SLOT_SIZE - 1))
+        val repo = parsed.copy(firmware = listOf(entry))
+        val catalog = JSONObject("""{"schema":3,"abi":1,"firmware":{"platform":"srgncity","arch":"riscv64",
+            "rootfs":"$hash","bmc_version":"same-build"}}""")
+        for (slot in listOf("ota_0", "ota_1")) {
+            val board = BmcBoard(TEST_OWNER, "srgncity", "same-build", BmcLayout.OLD, slot, false)
+            val oldTable = repo.versionsFor(catalog, board, true)
+            assertEquals(entry, oldTable.current)
+            assertEquals(entry, oldTable.latest)
+            assertFalse(oldTable.installed(entry))
+            assertTrue(repo.versionsFor(catalog, board.copy(layout = BmcLayout.NEW), true).installed(entry))
+            assertNull(repo.versionsFor(catalog, board, false).latest)
+            val history = repo.copy(firmware = listOf(entry.copy(version = "2026.12.14", rootfs = "other"), entry))
+                .versionsFor(catalog, board, true)
+            assertFalse(history.installed(history.history.single()))
+        }
+    }
+
     @Test fun readsHistoryAndOrdersRevisionsNumerically() {
         val repo = parseRepository(url,data)
         val entries = repo.packages.single().releases

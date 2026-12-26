@@ -2,11 +2,14 @@ package cc.iccmc.epassnext.wireless
 
 import kotlin.random.Random
 
+const val LEGACY_BMC_SLOT_SIZE = 0x180000
+const val BMC_SLOT_SIZE = 0x1e0000
+
 enum class OtaTarget(val wire: Int, val limit: Int, val title: String) {
     BOOT(1, 10 shl 20, "Linux 启动镜像"),
     ROOTFS(2, 28 shl 20, "Linux 根文件系统"),
     OPENSBI(3, 1 shl 20, "OpenSBI"),
-    BMC(7, 0x180000, "BMC（含 srgnboot、触控）");
+    BMC(7, BMC_SLOT_SIZE, "BMC（含 srgnboot、触控）");
 
     fun validate(bytes: ByteArray) {
         require(bytes.size in 1..limit) { "$title 的镜像大小超限或为空" }
@@ -63,6 +66,7 @@ data class OtaAck(val session: Long, val sequence: Int, val received: Int, val d
 
 interface OtaLink {
     suspend fun command(value: String)
+    val bmcSlotSize: Int get() = LEGACY_BMC_SLOT_SIZE
     /** Older BMCs did not advertise explicit composition in the ota-bmc reply. */
     suspend fun startBmc(): Boolean {
         command("ota-bmc")
@@ -175,6 +179,10 @@ suspend fun installImages(link: OtaLink, images: List<OtaImage>, stage: (OtaStag
     var nandCommand = "ota"
     val bmc = images.find { it.target == OtaTarget.BMC }
     if (bmc != null) {
+        val capacity = link.bmcSlotSize
+        require((capacity == LEGACY_BMC_SLOT_SIZE || capacity == BMC_SLOT_SIZE) && bmc.data.size <= capacity) {
+            "无法确认 BMC 备用槽能容纳此固件，已停止更新"
+        }
         stage(OtaStage.Image(bmc.target))
         val combine = link.startBmc()
         link.waitStage(3)

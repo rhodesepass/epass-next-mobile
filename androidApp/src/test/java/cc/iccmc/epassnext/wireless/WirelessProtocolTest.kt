@@ -55,7 +55,8 @@ class WirelessProtocolTest {
         }
     }
 
-    private class MockBmc(val image: ByteArray, val shortEnd: Boolean) : OtaLink {
+    private class MockBmc(val image: ByteArray, val shortEnd: Boolean,
+                          override val bmcSlotSize: Int = LEGACY_BMC_SLOT_SIZE) : OtaLink {
         val commands = mutableListOf<String>()
         var received = 0
         override suspend fun command(value: String) { commands += value }
@@ -261,6 +262,27 @@ class WirelessProtocolTest {
         val bad = MockBmc(data, true)
         assertTrue(runCatching { installImage(bad, image) {} }.isFailure)
         assertEquals(listOf("ota-bmc"), bad.commands)
+    }
+
+    @Test fun checkCapacityBeforeEnteringMaintenanceOrStartingOtherTargets() = runBlocking {
+        for (size in listOf(LEGACY_BMC_SLOT_SIZE, LEGACY_BMC_SLOT_SIZE + 1, BMC_SLOT_SIZE)) {
+            val data = bmcImage(size)
+            val bmc = OtaImage(OtaTarget.BMC, data, MessageDigest.getInstance("SHA-256").digest(data))
+            for (capacity in listOf(0, LEGACY_BMC_SLOT_SIZE, BMC_SLOT_SIZE, BMC_SLOT_SIZE + 1)) {
+                val device = MockBmc(data, false, capacity)
+                if (capacity in size..BMC_SLOT_SIZE) {
+                    installImage(device, bmc) {}
+                    assertEquals(size, device.received)
+                } else {
+                    val attempt = runCatching { installImages(device, listOf(image(OtaTarget.BOOT), bmc)) {} }
+                    assertTrue(attempt.isFailure)
+                    assertTrue(device.commands.isEmpty())
+                    assertEquals(0, device.received)
+                }
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { OtaTarget.BMC.validate(bmcImage(BMC_SLOT_SIZE + 1)) }
+        Unit
     }
 
     @Test fun efsRejectsForeignReplyAndDoesNotPublishUnverifiedFile() {

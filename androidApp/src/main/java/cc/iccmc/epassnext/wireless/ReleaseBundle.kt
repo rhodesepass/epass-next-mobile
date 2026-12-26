@@ -27,6 +27,7 @@ internal class ReleaseBundle(private val source: File, catalog: JSONObject) {
     val system: String
     val rootfs: String
     private val artifacts: JSONObject
+    private val bmcArtifact: BmcArtifact
     private val requiredTargets: Set<String>
 
     private fun ZipFile.read(name: String, limit: Long = 1024 * 1024L): ByteArray {
@@ -56,14 +57,30 @@ internal class ReleaseBundle(private val source: File, catalog: JSONObject) {
         val active = (0 until live.length()).map { live.getJSONObject(it) }.filter { it.optBoolean("selected") }
         val device = catalog.getJSONObject("firmware")
         val (manifest, index) = ZipFile(source).use { zip ->
+            val names = mutableSetOf<String>()
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) require(names.add(entries.nextElement().name)) { "系统包存在重名文件" }
             val raw = zip.read("release-manifest.json")
             val release = JSONObject(raw.decodeToString())
             check(release.getString("board") == "epass-next")
             val packages = zip.read("packages/packages.json")
             checkFile(packages, release.getJSONObject("packages").getString("sha256"))
+            val metadata = BmcArtifact.read(release.optJSONObject("esp_firmware"))
+            if (metadata.kind == BmcImageKind.NEW) {
+                // Only the bridge writes a table. Its embedded table must
+                // describe the same layout as the requested firmware.
+                val name = "esp/partition-table.bin"
+                val table = zip.read(name, 0xc00)
+                val hash = table.sha256()
+                val record = release.getJSONObject("artifacts").getJSONObject(name)
+                check(record.isNull("ota_target") && record.opt("bytes") == table.size &&
+                    hash == "2f945b340086c49e7ca216687a970f81b59b91bbe722b35c806d7907c73696d9" &&
+                    hash == record.opt("sha256")) { INCOMPATIBLE_BMC }
+            }
             release to JSONObject(packages.decodeToString())
         }
         artifacts = manifest.optJSONObject("artifacts") ?: JSONObject()
+        bmcArtifact = BmcArtifact.read(manifest.optJSONObject("esp_firmware"))
         // A repository can repeat the same omission as the ZIP. The full-system
         // minimum is independent of both manifests; rescue validates one image separately.
         requiredTargets = buildSet {
@@ -115,10 +132,15 @@ internal class ReleaseBundle(private val source: File, catalog: JSONObject) {
         }.toList()
         val targets = OtaTarget.entries.filter { it.name.lowercase() in names }
         require(targets.isNotEmpty() && targets.size == names.size) { "发布包的 OTA 目标无效" }
+        require(bmcArtifact.bytes == null || "bmc" in names) { INCOMPATIBLE_BMC }
         val missing = requiredTargets - names.toSet()
         require(missing.isEmpty()) { "系统更新包缺少 ${missing.joinToString("、")}，请使用完整的系统 ZIP。单独写入请使用「单镜像救援」。" }
         if (remote != null) {
             require(remote.rootfs == rootfs && remote.targets == names.toSet()) { "固件与软件源清单不一致" }
+            if ("bmc" in names) {
+                val remoteBmc = remote.bmcArtifact ?: BmcArtifact(BmcImageKind.OLD, null)
+                require(remoteBmc == bmcArtifact) { "固件与软件源清单不一致" }
+            }
         }
         return targets.map(::firmware)
     }
@@ -136,6 +158,7 @@ internal class ReleaseBundle(private val source: File, catalog: JSONObject) {
         require(size in 1..t.limit.toLong()) { "固件大小超限" }
         val bytes = zip.read(name, size)
         check(bytes.size.toLong() == size)
+        if (t == OtaTarget.BMC) bmcArtifact.verify(bytes)
         OtaImage(t, bytes, checkFile(bytes, entry.getString("sha256")))
     }
 }

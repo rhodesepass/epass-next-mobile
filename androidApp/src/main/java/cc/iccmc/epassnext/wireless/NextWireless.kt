@@ -95,6 +95,8 @@ object NextWireless {
     internal var progress by mutableStateOf<OtaProgress?>(null)
         private set
     private val boots = FirmwareBoots()
+    private var migrationOwner by mutableStateOf<String?>(null)
+    internal val migrationPending get() = migrationOwner != null && identity?.optString("device_id") == migrationOwner
     internal val reboot get() = boots.command(identity?.optString("device_id"))
     internal val firmwarePending get() = boots.waiting(identity?.optString("device_id"))
     internal val connected get() = identity != null
@@ -183,6 +185,7 @@ object NextWireless {
         target: NearbyBmc,
         qrTicket: ByteArray?,
         expectedDeviceId: String? = null,
+        resumeOnly: Boolean = false,
     ): String {
         disconnectJob?.join()
         disconnectSelected()
@@ -206,6 +209,7 @@ object NextWireless {
                 device = target.device,
                 qrTicket = qrTicket,
                 expectedDeviceId = expectedDeviceId,
+                resumeOnly = resumeOnly,
                 onNcCode = { code ->
                     pairingPrompt = "请核对设备屏幕上的 6 位配对码：${code.substring(0, 3)} ${code.substring(3)}\n一致后，用通行证侧键选择「确认配对」"
                 },
@@ -217,6 +221,7 @@ object NextWireless {
             val device = JSONObject(connection.command("device-info"))
             val id = device.optString("device_id")
             check(id.isNotBlank()) { "设备没有返回标识" }
+            if (expectedDeviceId != null) check(id.equals(expectedDeviceId, true)) { DEVICE_CHANGED }
             var cleanup = ""
             unfinishedStops[id]?.let { (mode, token) ->
                 try {
@@ -229,9 +234,10 @@ object NextWireless {
             }
             deviceStatus.message = ""
             debugStatus.message = ""
-            firmware.message = ""
+            if (!firmware.running) firmware.message = ""
             castMessage = ""
             networkMessage = cleanup
+            migrationOwner = id.takeIf { deviceIdPattern.matches(it) && MigrationStore(context.noBackupFilesDir, it).active }
             identity = device
             deviceAlias = connection.hello?.displayName ?: target.label
             nearby = emptyList()
@@ -629,6 +635,7 @@ object NextWireless {
 
     internal fun ota(context: Context, target: OtaTarget, uri: Uri, preferWifi: Boolean) =
         perform(firmware, "正在校验升级文件…") {
+            check(!migrationPending) { MIGRATION_RECONNECT }
             suspend fun load(t: OtaTarget, file: Uri) = withContext(Dispatchers.IO) {
                 val bytes = readLocal(context, file, t.limit)
                 OtaImage(t, bytes, MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -639,12 +646,32 @@ object NextWireless {
             uploadFirmware(context, peer, listOf(image), preferWifi, false)
         }
 
-    internal fun installRelease(context: Context, device: JSONObject, remote: RepoVersion?, local: Uri?) =
+    internal fun installRelease(context: Context, device: JSONObject, remote: RepoVersion?, local: Uri?,
+                                migrate: Boolean, source: String) =
         perform(firmware, "正在准备系统更新…") {
             val peer = requireNotNull(ble)
             check(identity === device) { "设备已改变，请重新检查更新" }
+            check(!migrationPending) { MIGRATION_RECONNECT }
             boots.requireWritable(device.getString("device_id"))
             val catalog = readBleCatalog(device)
+            if (migrate) {
+                check(source == DEFAULT_REPOSITORY && local == null && remote != null) { MIGRATION_SOURCE }
+                val board = currentBoard(peer)
+                check(board.route(remote.bmcArtifact?.kind, true) == FirmwareRoute.MIGRATE) { DEVICE_CHANGED }
+                if (!board.bridge) checkMigrationConditions(peer::command)
+                val store = MigrationStore(context.noBackupFilesDir, board.id)
+                firmware.message = "正在校验升级文件…"
+                withContext(Dispatchers.IO) {
+                    val manifest = try { fetchManifestText(migrationManifest) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { throw IOException(MIGRATION_UNAVAILABLE, e) }
+                    store.prepare(board, remote, catalog, manifest) {
+                        firmware.message = "正在下载系统 ${remote.version} · $it%"
+                    }
+                }
+                migrationOwner = board.id
+                return@perform migrateFirmware(context, peer, store)
+            }
             val images = withContext(Dispatchers.IO) {
                 val tmp = File.createTempFile("firmware-", ".zip", context.cacheDir)
                 try {
@@ -662,19 +689,48 @@ object NextWireless {
             uploadFirmware(context, peer, images, true, true)
         }
 
+    private suspend fun currentBoard(peer: NextBle): BmcBoard {
+        val expected = BmcBoard.read(requireNotNull(identity))
+        check(ble === peer) { DEVICE_CHANGED }
+        val actual = BmcBoard.read(JSONObject(peer.command("device-info")))
+        check(ble === peer && expected == actual) { DEVICE_CHANGED }
+        check(actual.layout != BmcLayout.UNKNOWN) { LAYOUT_ERROR }
+        return actual
+    }
+
     private suspend fun uploadFirmware(context: Context, peer: NextBle, images: List<OtaImage>,
-                                       preferWifi: Boolean, autoBoot: Boolean): String {
+                                       preferWifi: Boolean, autoBoot: Boolean,
+                                       migration: MigrationStep? = null,
+                                       checkpoint: ((PendingBoot) -> Unit)? = null): String {
         check(ble === peer) { "设备已改变，请重新选择" }
         val owner = requireNotNull(identity).getString("device_id")
         boots.requireWritable(owner)
+        val board = currentBoard(peer)
+        val bmc = images.firstOrNull { it.target == OtaTarget.BMC }
+        val kind = bmc?.let { bmcImageKind(it.data) }
+        val allowed = when (migration) {
+            null -> board.route(kind, false) == FirmwareRoute.DIRECT
+            MigrationStep.BRIDGE -> kind == BmcImageKind.BRIDGE && !board.bridge && board.layout != BmcLayout.NEW && images.size == 1
+            MigrationStep.INSTALL -> kind == BmcImageKind.NEW && board.bridge && board.layout == BmcLayout.NEW
+            else -> false
+        }
+        check(allowed) { INCOMPATIBLE_BMC }
         val cmd = if (images.any { it.target == OtaTarget.BMC }) "ota-reboot" else "boot"
         var lastAck: OtaAck? = null
         var lastReport = 0L
         var stage: OtaStage? = null
         suspend fun upload(wifi: ManagementHttp?) {
             check(ble === peer) { "设备已改变" }
-            installImages(AndroidOtaLink(wifi, peer), images, stage = {
+            if (wifi != null && bmc != null) {
+                board.checkWifi(withContext(Dispatchers.IO) {
+                    JSONObject(wifi.request("GET", "/v1/bmc/firmware").decodeToString())
+                })
+                check(ble === peer && wifi.available) { DEVICE_CHANGED }
+            }
+            if (migration == MigrationStep.BRIDGE) checkMigrationConditions(peer::command)
+            installImages(AndroidOtaLink(wifi, peer, board.layout.capacity), images, stage = {
                 stage = it
+                if (it == OtaStage.Commit) checkpoint?.invoke(PendingBoot(owner, checkNotNull(lastAck), cmd))
                 // Record before hotspot cleanup. The BLE connection may already be gone.
                 if (it == OtaStage.Committed)
                     boots.committed(PendingBoot(owner, checkNotNull(lastAck), cmd), ble === peer)
@@ -702,6 +758,109 @@ object NextWireless {
         return if (boots.start(owner, { ble === peer }, peer::command))
             "固件已提交，已请求重启。启动后请重新连接检查版本。"
         else "固件已提交，未收到重启确认。请重新连接检查版本。"
+    }
+
+    internal fun resumeMigration(context: Context, device: JSONObject) =
+        perform(firmware, "正在核对上次更新…") {
+            check(identity === device && migrationPending) { DEVICE_CHANGED }
+            val peer = requireNotNull(ble)
+            val store = MigrationStore(context.noBackupFilesDir, device.getString("device_id"))
+            migrateFirmware(context, peer, store, manuallyConfirmed = true)
+        }
+
+    private suspend fun reconnectMigration(context: Context, target: NearbyBmc, owner: String): NextBle {
+        firmware.message = "正在重新连接原通行证…"
+        disconnectSelected()
+        delay(3500)
+        repeat(4) {
+            try {
+                withTimeout(18000) { connectInternal(context, target, null, owner, resumeOnly = true) }
+                return checkNotNull(ble) { MIGRATION_RECONNECT }
+            } catch (e: Exception) {
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                if (e.message == DEVICE_CHANGED) throw e
+                delay(1500)
+            }
+        }
+        error(MIGRATION_RECONNECT)
+    }
+
+    private suspend fun migrateFirmware(context: Context, initial: NextBle, store: MigrationStore,
+                                        manuallyConfirmed: Boolean = false): String {
+        val target = NearbyBmc(initial.managementDevice, deviceAlias, null, connectable = true, known = true)
+        var peer = initial
+        var retriedRestart = false
+        repeat(6) { pass ->
+            val board = currentBoard(peer)
+            val state = store.state()
+            when (val step = state.next(board)) {
+                MigrationStep.BRIDGE, MigrationStep.INSTALL -> {
+                    val bridge = step == MigrationStep.BRIDGE
+                    val images = withContext(Dispatchers.IO) {
+                        if (bridge) listOf(store.bridgeImage(board)) else store.images()
+                    }
+                    firmware.message = if (bridge) "正在安装过渡固件…" else "正在安装系统更新…"
+                    val phase = if (bridge) MigrationPhase.BRIDGE_COMMIT else MigrationPhase.FINAL_COMMIT
+                    uploadFirmware(context, peer, images, true, true, step) {
+                        store.checkpoint(state.copy(phase = phase, boot = it))
+                    }
+                }
+                MigrationStep.RESTART -> {
+                    check(!retriedRestart) { MIGRATION_RECONNECT }
+                    retriedRestart = true
+                    val boot = checkNotNull(state.boot) { MIGRATION_RECONNECT }
+                    check(boot.confirmed(board.id, peer.command("ota-status")) && ble === peer) { MIGRATION_RECONNECT }
+                    boots.committed(boot, true)
+                    boots.start(board.id, { ble === peer }, peer::command)
+                }
+                MigrationStep.SWITCH, MigrationStep.CHECK_SWITCH -> {
+                    waitForAppReady(peer)
+                    withContext(Dispatchers.IO) { store.verifyTarget() }
+                    checkMigrationConditions(peer::command)
+                    check(currentBoard(peer) == board) { DEVICE_CHANGED }
+                    check(ble === peer && !boots.waiting(board.id)) { MIGRATION_RECONNECT }
+                    val send: suspend (String) -> String = { command ->
+                        check(ble === peer) { DEVICE_CHANGED }
+                        if (command.startsWith("layout-migrate ")) firmware.message = "正在升级 BMC 分区…"
+                        peer.command(command)
+                    }
+                    if (step == MigrationStep.CHECK_SWITCH) {
+                        retryIdleSwitch(state, board, manuallyConfirmed && pass == 0, store::checkpoint, send)
+                    } else switchLayout(state, store::checkpoint, send)
+                }
+                MigrationStep.VERIFY -> {
+                    waitForAppReady(peer)
+                    firmware.message = "正在核对系统版本…"
+                    repeat(30) {
+                        check(ble === peer) { MIGRATION_RECONNECT }
+                        val catalog = try { readBleCatalog(requireNotNull(identity)) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { null }
+                        if (catalog != null) {
+                            check(ble === peer) { MIGRATION_RECONNECT }
+                            store.complete(catalog)
+                            migrationOwner = null
+                            return "系统更新完成，已核对 BMC 和系统版本"
+                        }
+                        delay(1000)
+                    }
+                    error("请等待通行证正常启动后再核对系统版本")
+                }
+            }
+            peer = reconnectMigration(context, target, board.id)
+        }
+        error(MIGRATION_RECONNECT)
+    }
+
+    private suspend fun waitForAppReady(peer: NextBle) {
+        firmware.message = "正在等待通行证启动…"
+        withTimeoutOrNull(45000) {
+            while (!readyForMigration(peer.command("power-status"))) {
+                check(ble === peer) { DEVICE_CHANGED }
+                delay(750)
+            }
+            true
+        } ?: error("请等待通行证正常启动后再核对系统版本")
     }
 
     private suspend fun refreshBoot(peer: NextBle, owner: String): String =

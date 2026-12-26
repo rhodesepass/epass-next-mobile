@@ -17,6 +17,7 @@ internal data class RepoVersion(
     val artifact: RepoArtifact, val icon: RepoArtifact?, val sd: Boolean,
     val targets: Set<String> = emptySet(), val rootfs: String = "", val bmc: String = "",
     val targetHashes: Map<String, String> = emptyMap(),
+    val bmcArtifact: BmcArtifact? = null,
 )
 internal data class RepoItem(val id: String, val pkg: String, val scope: String,
                              val uuid: String?, val releases: List<RepoVersion>)
@@ -85,11 +86,13 @@ internal fun parseRepository(source: URI, raw: String): PackageRepository {
                 val keys = targets.keys().asSequence().toSet()
                 require(keys.isNotEmpty() && keys.all { it in setOf("boot","rootfs","opensbi","bmc") &&
                     digestPattern.matches(targets.getString(it)) })
+                require("bmc" in keys || !obj.has("bmc_layout") && !obj.has("bmc_bytes")) { INCOMPATIBLE_BMC }
                 val root = obj.getString("rootfs")
                 require(digestPattern.matches(root))
                 RepoVersion("系统固件", "Linux ${obj.optString("linux")} · ${root.take(12)}", version, spec,
                     asset(obj.getJSONObject("artifact"), ".zip", 256L shl 20), null, false, keys, root, obj.optString("bmc"),
-                    keys.associateWith { targets.getString(it) })
+                    keys.associateWith { targets.getString(it) },
+                    if ("bmc" in keys) BmcArtifact.read(obj) else null)
             } else {
                 RepoVersion(obj.getString("name"), obj.optString("description"), version, spec,
                     asset(obj.getJSONObject("artifact"), ".eppk", 32L shl 20),
@@ -147,9 +150,13 @@ private suspend fun fetch(source: URI, limit: Long, sink: (ByteArray,Int) -> Uni
 
 internal suspend fun fetchManifest(url: String): PackageRepository {
     val src = manifestUri(url)
+    return parseRepository(src, fetchManifestText(src))
+}
+
+internal suspend fun fetchManifestText(src: URI): String {
     val out = java.io.ByteArrayOutputStream()
     fetch(src, 2L shl 20) { bytes, length -> out.write(bytes, 0, length) }
-    return parseRepository(src, out.toByteArray().decodeToString(throwOnInvalidSequence = true))
+    return out.toByteArray().decodeToString(throwOnInvalidSequence = true)
 }
 
 internal suspend fun RepoArtifact.download(dir: File, progress: (Int) -> Unit = {}): File {

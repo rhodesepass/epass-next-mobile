@@ -381,7 +381,10 @@ class ManagementHttp internal constructor(
     }
 }
 
-internal class AndroidOtaLink(private val wifi: ManagementHttp?, private val ble: NextBle?) : OtaLink {
+internal class AndroidOtaLink(
+    private val wifi: ManagementHttp?, private val ble: NextBle?,
+    override val bmcSlotSize: Int = LEGACY_BMC_SLOT_SIZE,
+) : OtaLink {
     private suspend fun http(method: String, path: String, body: ByteArray? = null) =
         withContext(Dispatchers.IO) { requireNotNull(wifi).request(method, path, body) }
 

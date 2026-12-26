@@ -224,6 +224,7 @@ internal suspend fun List<NearbyBmc>.withKnownDevices(context: Context) =
 internal class NextBle(private val onDisconnect: (NextBle) -> Unit) {
     @Volatile private var active: BleLink? = null
     private lateinit var management: BluetoothDevice
+    internal val managementDevice get() = management
     private fun link() = checkNotNull(active) { "正在切换蓝牙连接，请稍后重试" }
     private fun newManagement() = BleLink { lost -> if (active === lost) onDisconnect(this) }
     val hello get() = active?.hello
@@ -231,11 +232,12 @@ internal class NextBle(private val onDisconnect: (NextBle) -> Unit) {
     suspend fun connect(
         context: Context, device: BluetoothDevice, qrTicket: ByteArray?, expectedDeviceId: String?,
         onNcCode: (String) -> Unit, onRescueWait: () -> Unit,
+        resumeOnly: Boolean = false,
     ) {
         management = device
         val initial = newManagement()
         active = initial
-        initial.connect(context, device, qrTicket = qrTicket, expectedDeviceId = expectedDeviceId,
+        initial.connect(context, device, qrTicket = qrTicket, expectedDeviceId = expectedDeviceId, resumeOnly = resumeOnly,
             onNcCode = onNcCode, onRescueWait = onRescueWait)
     }
 
