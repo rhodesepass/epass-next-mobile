@@ -121,10 +121,18 @@ class PackageRepositoryTest {
     @Test fun acceptsBuiltManifest() {
         val file = System.getenv("EPASS_TEST_MANIFEST")
         assumeTrue(!file.isNullOrBlank())
-        val repo = parseRepository(url,File(requireNotNull(file)).readText())
+        val text = File(requireNotNull(file)).readText()
+        val repo = parseRepository(url, text)
         assertTrue(repo.packages.any { it.scope=="system" && it.id=="drm_app" })
         assertEquals(7, repo.packages.count { it.scope=="system" })
-        assertEquals(7,repo.packages.count { it.scope=="app" })
+        // A published feed can also include independently maintained apps.
+        val entries = JSONObject(text).getJSONArray("packages")
+        val declared = (0 until entries.length()).map { entries.getJSONObject(it) }
+            .filter { it.getString("scope") == "app" }.map { it.getString("id") }
+        val apps = repo.packages.filter { it.scope == "app" }.map { it.id }
+        assertEquals(declared.sorted(), apps.sorted())
+        assertTrue(apps.containsAll(listOf("classic_games", "ebook_reader", "epniccc", "image_viewer",
+            "music_player", "terminal", "video_player")))
         assertTrue(repo.firmware.isNotEmpty())
         assertTrue(repo.packages.any { it.releases.first().icon!=null })
     }
