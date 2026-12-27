@@ -113,7 +113,7 @@ private fun NetworkToolsContent() {
         }) { Text("忘记网络") } })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(shape = MaterialTheme.shapes.small, enabled = enabled && connected, onClick = {
-            run("正在创建并验证设备热点…") { NextWireless.withManagementWifi(context) { "设备直连热点验证成功" } }
+            run("正在创建并验证设备热点…") { NextWireless.withManagementWifi(context, dedicated = true) { "设备直连热点验证成功" } }
         }) { Text("创建直连热点") }
         OutlinedButton(shape = MaterialTheme.shapes.small, enabled = enabled && connected, onClick = { edit(NetworkForm.Station) }) { Text("配置局域网") }
         OutlinedButton(shape = MaterialTheme.shapes.small, enabled = enabled && connected, onClick = { confirmForget = true }) { Text("忘记已保存网络") }

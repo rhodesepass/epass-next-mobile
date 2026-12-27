@@ -155,13 +155,17 @@ internal suspend fun routeToDevice(context: Context, mode: String, ssid: String,
     val peer = InetAddresses.parseNumericAddress(ip)
     val lost = CompletableDeferred<Unit>()
     if (mode == "sta") {
+        // 双 Wi-Fi 手机的主网络默认路由也能匹配目标地址，优先选到设备的直连网段。
         val network = (listOfNotNull(cm.activeNetwork) + cm.allNetworks)
-            .distinct().firstOrNull {
-                val capabilities = cm.getNetworkCapabilities(it)
-                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
-                    cm.getLinkProperties(it)?.routes?.any { route -> route.matches(peer) } == true
+            .distinct().mapNotNull { candidate ->
+                val caps = cm.getNetworkCapabilities(candidate) ?: return@mapNotNull null
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return@mapNotNull null
+                val prefix = cm.getLinkProperties(candidate)?.routes?.filter { it.matches(peer) }
+                    ?.maxOfOrNull { it.destination.prefixLength } ?: return@mapNotNull null
+                candidate to prefix
             }
+            .maxByOrNull { it.second }?.first
             ?: error("请先让手机连接设备所在的 Wi-Fi")
         val observer = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(n: Network) { if (n == network) lost.complete(Unit) }

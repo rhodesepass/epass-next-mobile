@@ -54,7 +54,8 @@ object NextWireless {
     private var disconnecting: NextBle? = null
     private var opening: Job? = null
     private var openingPeer: NextBle? = null
-    private data class Radio(val peer: NextBle, val id: String, val mode: String = "ap", val bound: Boolean = false, var token: String? = null)
+    private data class Radio(val peer: NextBle, val id: String, val mode: String = "ap",
+                             val bound: Boolean = false, var token: String? = null, var borrowed: Boolean = false)
     private var ownedRadio: Radio? = null
     private val unfinishedStops = mutableMapOf<String, Pair<String, String>>()
     private var castJob: Job? = null
@@ -282,18 +283,20 @@ object NextWireless {
         return response
     }
 
-    internal suspend fun <T> withManagementWifi(context: Context, action: suspend (ManagementHttp) -> T): T {
+    internal suspend fun <T> withManagementWifi(context: Context, dedicated: Boolean = false,
+                                                action: suspend (ManagementHttp) -> T): T {
         val caller = currentCoroutineContext().minusKey(Job)
         return withContext(Dispatchers.Main.immediate) {
             val selected = requireNotNull(ble) { "请先在「设备」页点「无线连接」" }
-            leases.use(selected, { openOperationHotspot(context.applicationContext, selected) }) { http ->
+            leases.use(selected, { openOperationHotspot(context.applicationContext, selected, dedicated) }) { http ->
+                check(!dedicated || ownedRadio?.borrowed != true) { "请先结束当前的 Wi-Fi 管理操作" }
                 check(ble === selected && http.available) { "设备或管理连接已改变" }
                 withContext(caller) { action(http) }
             }
         }
     }
 
-    private suspend fun openOperationHotspot(context: Context, selected: NextBle): ManagementHttp {
+    private suspend fun openOperationHotspot(context: Context, selected: NextBle, dedicated: Boolean): ManagementHttp {
         fun checkDevice() = check(ble === selected && identity != null) { "已选择其他蓝牙设备" }
         checkDevice()
         check(!BootCapture.active) { "正在进行启动诊断采集" }
@@ -310,7 +313,52 @@ object NextWireless {
         }
         try {
             var info: JSONObject
-            if (bound) {
+            val existing = if (bound && device.optJSONObject("capabilities")?.optBoolean("wifi_share") == true)
+                JSONObject(command("wifi-status")).takeIf { it.optBoolean("local") } else null
+            if (existing != null) {
+                check(existing.optString("state") == "ready") { NETWORK_CHANGED }
+                val key = existing.getString("token")
+                require(key.matches(Regex("[0-9a-f]{32}"))) { NETWORK_CHANGED }
+                if (!dedicated) {
+                    radio.borrowed = true
+                    ownedRadio = radio
+                    val held = JSONObject(command("wifi-use $key"))
+                    check(held.optBoolean("local") && held.optString("token") == key) { NETWORK_CHANGED }
+                    val origin = managementOrigin(held.getString("url"))
+                    val ip = held.getString("ip")
+                    check(origin.host == ip) { NETWORK_CHANGED }
+                    val name = held.getString("ssid")
+                    if (held.getString("mode") == "ap") {
+                        try {
+                            return joinDeviceHotspot(context, name, held.getString("ap_password"), ip,
+                                origin.toString(), key, ::checkDevice) { route ->
+                                attach(origin.toString(), key, route, name, selected)
+                            }
+                        } catch (_: IOException) {
+                            checkDevice()
+                        }
+                    } else {
+                        val route = existingStationRoute(context, ip, origin.toString(), key, ::checkDevice)
+                        if (route != null) {
+                            try { return attach(origin.toString(), key, route, name, selected) }
+                            catch (_: IOException) { checkDevice() }
+                        }
+                    }
+                }
+                check(NetworkSwitch.confirm()) { "已保留通行证当前的网络连接" }
+                checkDevice()
+                ownedRadio = radio
+                try {
+                    info = JSONObject(command("wifi-ap-take $key"))
+                    radio.borrowed = false
+                } catch (e: Throwable) {
+                    if (radio.borrowed) withContext(NonCancellable) {
+                        runCatching { selected.command("wifi-return") }
+                        radio.borrowed = false
+                    }
+                    throw e
+                }
+            } else if (bound) {
                 // 该命令在同一 BLE 上认领已就绪热点，已有会话继续沿用原令牌。
                 ownedRadio = radio
                 @Suppress("DEPRECATION")
@@ -363,7 +411,7 @@ object NextWireless {
             if (!radio.bound) radio.token?.let { unfinishedStops[radio.id] = radio.mode to it }
             return
         }
-        try { peer.command(if (radio.bound) "wifi-stop-owned" else "wifi-stop"); unfinishedStops.remove(radio.id) }
+        try { peer.command(releaseRadioCommand(radio.borrowed, radio.bound)); unfinishedStops.remove(radio.id) }
         catch (e: Exception) {
             if (!radio.bound) radio.token?.let { unfinishedStops[radio.id] = radio.mode to it }
             if (ble === peer || disconnecting === peer)
@@ -386,6 +434,9 @@ object NextWireless {
             (password.isEmpty() || password.encodeToByteArray().size in 8..63) && '\u0000' !in password) { "SSID 或密码长度无效" }
         fun hex(text: String) = text.encodeToByteArray().joinToString("") { "%02x".format(it.toInt() and 255) }
         val profile = "${hex(ssid)} ${hex(password).ifEmpty { "-" }}"
+        check(!JSONObject(peer.command("wifi-status")).optBoolean("local")) {
+            "请先结束当前的 Wi-Fi 管理操作"
+        }
         val radio = Radio(peer, id, "sta")
         ownedRadio = radio
         try {
@@ -463,7 +514,7 @@ object NextWireless {
                 check(app.getSystemService(android.net.wifi.WifiManager::class.java).isWifiEnabled) {
                     "请先打开手机 Wi-Fi，再启动投屏"
                 }
-                withManagementWifi(app) { http ->
+                withManagementWifi(app, dedicated = true) { http ->
                     castMessage = "正在启动设备端无线副屏…"
                     try {
                         ensureCastReceiver { request ->

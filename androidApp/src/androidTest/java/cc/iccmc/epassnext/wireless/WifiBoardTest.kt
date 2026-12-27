@@ -9,11 +9,57 @@ import cc.iccmc.epassnext.manager.MainActivity
 import kotlinx.coroutines.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.json.JSONObject
 import java.net.SocketTimeoutException
 import java.util.UUID
 import kotlin.random.Random
 
 class WifiBoardTest {
+    @Test fun sharedNetwork() {
+        val args = InstrumentationRegistry.getArguments()
+        val address = args.getString("epassAddress")
+        val policy = args.getString("epassNetworkTest")
+        assumeTrue(!address.isNullOrBlank() && policy in listOf("reuse", "keep", "take"))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val adapter = activity.getSystemService(BluetoothManager::class.java).adapter
+                NextWireless.connect(activity, NearbyBmc(adapter.getRemoteDevice(address!!), "ePass", null, connectable = true))
+            }
+            try {
+                runBlocking(Dispatchers.Main) {
+                    withTimeout(30000) { while (NextWireless.busy) delay(100) }
+                    check(NextWireless.identity != null) { NextWireless.pairing.message }
+                    suspend fun status() = JSONObject(NextWireless.command("wifi-status"))
+                    val before = status()
+                    check(before.optBoolean("local") && before.optString("state") == "ready")
+                    val token = before.getString("token")
+                    val context = InstrumentationRegistry.getInstrumentation().targetContext
+                    val access = runCatching {
+                        NextWireless.withManagementWifi(context, dedicated = policy != "reuse") { http ->
+                            val current = status()
+                            check(current.getString("mode") == if (policy == "reuse") before.getString("mode") else "ap")
+                            check(current.optBoolean("local") == (policy == "reuse"))
+                            check((current.getString("token") == token) == (policy == "reuse"))
+                            withContext(Dispatchers.IO) { check(http.capabilities().getInt("protocol") == 1) }
+                        }
+                    }
+                    if (policy == "keep") check(access.exceptionOrNull()?.message == "已保留通行证当前的网络连接")
+                    else access.getOrThrow()
+                    val after = withTimeout(30000) {
+                        var info = status()
+                        while (!info.optBoolean("local") || info.optString("state") != "ready") {
+                            delay(250)
+                            info = status()
+                        }
+                        info
+                    }
+                    check(before.getString("mode") == after.getString("mode"))
+                    check((after.getString("token") == token) == (policy != "take"))
+                }
+            } finally { scenario.onActivity { NextWireless.disconnect() } }
+        }
+    }
+
     @Test fun roundTrip() {
         val address = InstrumentationRegistry.getArguments().getString("epassAddress")
         assumeTrue(!address.isNullOrBlank())

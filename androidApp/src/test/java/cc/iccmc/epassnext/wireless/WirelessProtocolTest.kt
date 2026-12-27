@@ -9,6 +9,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WirelessProtocolTest {
+    @Test fun borrowedNetworkNeverStopsThePhysicalLink() {
+        assertEquals("wifi-return", releaseRadioCommand(true, true))
+        assertEquals("wifi-return", releaseRadioCommand(true, false))
+        assertEquals("wifi-stop-owned", releaseRadioCommand(false, true))
+        assertEquals("wifi-stop", releaseRadioCommand(false, false))
+    }
+
     @Test fun onlyFollowSupportedPrimaryChannels() {
         for (channel in 1..11)
             assertEquals("wifi-ap-owned $channel", ownedApCommand(2407 + channel * 5))

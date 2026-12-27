@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             EPass管理器Theme {
                 AppNavigation()
+                cc.iccmc.epassnext.wireless.NetworkSwitch.Dialog()
             }
         }
     }
