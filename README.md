@@ -6,8 +6,8 @@ Next 手机端独立工程。Android 使用独立应用 ID `cc.iccmc.epassnext.m
 | --- | --- |
 | `androidApp/` | Android 主应用、BLE 和 Wi-Fi 连接、设备与素材管理、图片导入导出 |
 | `cast/` | Android 屏幕采集、素材与投屏共用的 x265 编码、扫码与无线副屏发送 |
-| `shared/` | Kotlin Multiplatform，含共用 Compose 设备标识、配色、无线文件与 OTA 协议、Logo 索引图处理 |
-| `iosApp/` | iOS 宿主、Xcode 工程和本地网络入口。共享代码以 EPassShared 框架链接 |
+| `shared/` | Kotlin Multiplatform，含共用 Compose 设备标识、配色、素材模板渲染、无线文件与 OTA 协议、Logo 索引图处理 |
+| `iosApp/` | SwiftUI 管理器、蓝牙和 Wi-Fi 设备服务、ReplayKit 广播扩展及测试。共享代码以 EPassShared 框架链接 |
 
 ## Android
 
@@ -168,7 +168,13 @@ App 自动通过 BLE 向 Linux 查询 NAND、SD 的可用字节和分配块大�
 
 ## iOS
 
-在装有 Xcode 和 JDK 的 Mac 上打开 `iosApp/EPassNext.xcodeproj`。构建阶段会从本工程生成并链接 Kotlin 框架。iPhone 实机运行时需要选择自己的签名团队。本阶段可在已有 Wi-Fi 管理会话中查询 Logo 状态，其余平台功能以 Android 为先。
+在装有 Xcode 和 JDK 21 的 Mac 上打开 `iosApp/EPassNext.xcodeproj`，选择 `EPassNext` 方案。真机运行时为主应用和 `EPassBroadcast` 扩展选择同一签名团队。Gradle 只配置 `:shared` 模块，无需安装 Android SDK。首次构建会下载并校验 x265 和编译工具，投屏和导出素材视频时由管理器自动选择编码器。
+
+手机点「设备 → 无线连接」，用应用内扫码器配对，或点选附近设备并在通行证上核对数字。设备页可管理设置、文件、Logo、投屏、串口、诊断和固件。底栏还可管理扩列图、素材、擦身通信和应用。界面使用[移动 UI 规范](docs/UI规范.md)中的两套系统外观，横屏宽窗口改用侧栏。
+
+蓝牙连接后可直接传输文件、管理应用、发送素材或写入开机 Logo。管理器会按需连接 Wi-Fi，优先使用现有网络。免费签名版若提示选择热点，在控制中心或系统设置中加入，回到管理器即可继续。
+
+详见 [iOS 使用与开发说明](docs/iOS.md)，包含首次配对、Wi-Fi 连接、系统广播、固件提交后的操作、测试流程和平台差异。
 
 ## 来源
 

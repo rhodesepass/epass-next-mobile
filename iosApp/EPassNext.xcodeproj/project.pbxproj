@@ -4,6 +4,299 @@
     classes = {};
     objectVersion = 56;
     objects = {
+        E51C88B09EFE52E7714DA77E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialEditorTests.swift"; sourceTree = "<group>"; };
+        F51C88B09EFE52E7714DA77E = {isa = PBXBuildFile; fileRef = E51C88B09EFE52E7714DA77E; };
+        E7AE9EF09485DF6B5250A52A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialTimelineTests.swift"; sourceTree = "<group>"; };
+        F7AE9EF09485DF6B5250A52A = {isa = PBXBuildFile; fileRef = E7AE9EF09485DF6B5250A52A; };
+        E721FB2A3FF7386132B82B3D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialTimeline.swift"; sourceTree = "<group>"; };
+        F721FB2A3FF7386132B82B3D = {isa = PBXBuildFile; fileRef = E721FB2A3FF7386132B82B3D; };
+        E3501219BACAD41F7F6511EB = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialIconPicker.swift"; sourceTree = "<group>"; };
+        F3501219BACAD41F7F6511EB = {isa = PBXBuildFile; fileRef = E3501219BACAD41F7F6511EB; };
+        EC7DD8A20A3AA2AD7FBF482D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialEditorForms.swift"; sourceTree = "<group>"; };
+        FC7DD8A20A3AA2AD7FBF482D = {isa = PBXBuildFile; fileRef = EC7DD8A20A3AA2AD7FBF482D; };
+        E44764C79508E64CC0831560 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialCropPreview.swift"; sourceTree = "<group>"; };
+        F44764C79508E64CC0831560 = {isa = PBXBuildFile; fileRef = E44764C79508E64CC0831560; };
+        EAAFC4226E4CFC0BCB66B0C9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TransferNetworkTests.swift"; sourceTree = "<group>"; };
+        FAAFC4226E4CFC0BCB66B0C9 = {isa = PBXBuildFile; fileRef = EAAFC4226E4CFC0BCB66B0C9; };
+        EF50A4C70C1DA7AE4EC5AEED = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialVideoTests.swift"; sourceTree = "<group>"; };
+        FF50A4C70C1DA7AE4EC5AEED = {isa = PBXBuildFile; fileRef = EF50A4C70C1DA7AE4EC5AEED; };
+        EF0DE0FC277CDA8729A881E6 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayTests.swift"; sourceTree = "<group>"; };
+        FF0DE0FC277CDA8729A881E6 = {isa = PBXBuildFile; fileRef = EF0DE0FC277CDA8729A881E6; };
+        E655159CB63DFE7E92E23BF0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialVideoEncoder.swift"; sourceTree = "<group>"; };
+        F655159CB63DFE7E92E23BF0 = {isa = PBXBuildFile; fileRef = E655159CB63DFE7E92E23BF0; };
+        EED99F3DD853C9146D7DC48D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FilePagingTests.swift"; sourceTree = "<group>"; };
+        FED99F3DD853C9146D7DC48D = {isa = PBXBuildFile; fileRef = EED99F3DD853C9146D7DC48D; };
+        E734BAD01F2AD80ABE6FB907 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TransferNetwork.swift"; sourceTree = "<group>"; };
+        F734BAD01F2AD80ABE6FB907 = {isa = PBXBuildFile; fileRef = E734BAD01F2AD80ABE6FB907; };
+        E88413AC6897DEEE5DF3F984 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayGIF.swift"; sourceTree = "<group>"; };
+        F88413AC6897DEEE5DF3F984 = {isa = PBXBuildFile; fileRef = E88413AC6897DEEE5DF3F984; };
+        EA74B9CCDB3DBEE38545480E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayCache.swift"; sourceTree = "<group>"; };
+        FA74B9CCDB3DBEE38545480E = {isa = PBXBuildFile; fileRef = EA74B9CCDB3DBEE38545480E; };
+        C50000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = CastX265.c; sourceTree = "<group>"; };
+        C50000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CastX265.h; sourceTree = "<group>"; };
+        C50000000000000000000003 = {isa = PBXBuildFile; fileRef = C50000000000000000000001; };
+        C50000000000000000000004 = {isa = PBXBuildFile; fileRef = C50000000000000000000001; };
+        C50000000000000000000005 = {
+            isa = PBXShellScriptBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/../tools/build_ios_x265.sh", "$(SRCROOT)/../cast/src/main/cpp/CMakeLists.txt");
+            name = "Build x265 display encoder";
+            outputPaths = ("$(DERIVED_FILE_DIR)/x265/include/x265.h", "$(DERIVED_FILE_DIR)/x265/include/x265_config.h", "$(DERIVED_FILE_DIR)/x265/lib/libx265.a");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "\"$SRCROOT/../tools/build_ios_x265.sh\" \"$DERIVED_FILE_DIR/x265\"";
+        };
+        C50000000000000000000006 = {
+            isa = PBXShellScriptBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/../tools/build_ios_x265.sh", "$(SRCROOT)/../cast/src/main/cpp/CMakeLists.txt");
+            name = "Build x265 display encoder";
+            outputPaths = ("$(DERIVED_FILE_DIR)/x265/include/x265.h", "$(DERIVED_FILE_DIR)/x265/include/x265_config.h", "$(DERIVED_FILE_DIR)/x265/lib/libx265.a");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "\"$SRCROOT/../tools/build_ios_x265.sh\" \"$DERIVED_FILE_DIR/x265\"";
+        };
+
+        E4E5B552F7AB5341906389B5 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CastNetwork.swift"; sourceTree = "<group>"; };
+        F4E5B552F7AB5341906389B5 = {isa = PBXBuildFile; fileRef = E4E5B552F7AB5341906389B5; };
+        200000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 200000000000000000000002;
+            buildPhases = (C50000000000000000000005, 200000000000000000000003);
+            dependencies = ();
+            name = EPassBroadcast;
+            productName = EPassBroadcast;
+            productReference = 200000000000000000000005;
+            productType = "com.apple.product-type.app-extension";
+        };
+        200000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (200000000000000000000007, 200000000000000000000008); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        200000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C50000000000000000000003, 200000000000000000000020, 200000000000000000000021, 200000000000000000000022, 200000000000000000000023); runOnlyForDeploymentPostprocessing = 0; };
+        200000000000000000000004 = {isa = PBXTargetDependency; target = 200000000000000000000001; };
+        200000000000000000000005 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EPassBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+        200000000000000000000006 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (200000000000000000000009); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+        200000000000000000000009 = {isa = PBXBuildFile; fileRef = 200000000000000000000005; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+        200000000000000000000020 = {isa = PBXBuildFile; fileRef = EB5CE22B2750B60C3E7A6361; };
+        200000000000000000000021 = {isa = PBXBuildFile; fileRef = E6DE8B9B719CF8002CBD8394; };
+        200000000000000000000022 = {isa = PBXBuildFile; fileRef = E3BC10A87469BE95CC9E79D9; };
+        200000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Broadcast/SampleHandler.swift"; sourceTree = "<group>"; };
+        200000000000000000000023 = {isa = PBXBuildFile; fileRef = 200000000000000000000013; };
+        200000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Broadcast/Info.plist"; sourceTree = "<group>"; };
+        200000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Broadcast/Broadcast.entitlements"; sourceTree = "<group>"; };
+        200000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Manager-Hotspot.entitlements"; sourceTree = "<group>"; };
+        200000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Manager.entitlements"; sourceTree = "<group>"; };
+        200000000000000000000007 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = Broadcast/Broadcast.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                INFOPLIST_FILE = Broadcast/Info.plist;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.broadcast;
+                HEADER_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/include");
+                LIBRARY_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/lib");
+                SWIFT_OBJC_BRIDGING_HEADER = CastX265.h;
+                OTHER_LDFLAGS = ("$(inherited)", "-lx265", "-lc++");
+                PRODUCT_NAME = EPassBroadcast;
+                SKIP_INSTALL = YES;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
+        200000000000000000000008 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = Broadcast/Broadcast.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                INFOPLIST_FILE = Broadcast/Info.plist;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.broadcast;
+                HEADER_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/include");
+                LIBRARY_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/lib");
+                SWIFT_OBJC_BRIDGING_HEADER = CastX265.h;
+                OTHER_LDFLAGS = ("$(inherited)", "-lx265", "-lc++");
+                PRODUCT_NAME = EPassBroadcast;
+                SKIP_INSTALL = YES;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
+        E6DE8B9B719CF8002CBD8394 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CastHandoff.swift"; sourceTree = "<group>"; };
+        F6DE8B9B719CF8002CBD8394 = {isa = PBXBuildFile; fileRef = E6DE8B9B719CF8002CBD8394; };
+        300000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 300000000000000000000002;
+            buildPhases = (300000000000000000000003);
+            dependencies = (300000000000000000000004);
+            name = EPassNextUITests;
+            productName = EPassNextUITests;
+            productReference = 300000000000000000000005;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        300000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (300000000000000000000007, 300000000000000000000008); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        300000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (30000000000000000000000A); runOnlyForDeploymentPostprocessing = 0; };
+        300000000000000000000004 = {isa = PBXTargetDependency; target = A00000000000000000000004; };
+        300000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EPassNextUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        300000000000000000000006 = {isa = PBXGroup; children = (300000000000000000000009); path = UITests; sourceTree = "<group>"; };
+        300000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
+        30000000000000000000000A = {isa = PBXBuildFile; fileRef = 300000000000000000000009; };
+        300000000000000000000007 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.uitests;
+                PRODUCT_NAME = EPassNextUITests;
+                TEST_TARGET_NAME = EPassNext;
+            };
+            name = Debug;
+        };
+        300000000000000000000008 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.uitests;
+                PRODUCT_NAME = EPassNextUITests;
+                TEST_TARGET_NAME = EPassNext;
+            };
+            name = Release;
+        };
+        100000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 100000000000000000000002;
+            buildPhases = (100000000000000000000003);
+            dependencies = (100000000000000000000004);
+            name = EPassNextTests;
+            productName = EPassNextTests;
+            productReference = 100000000000000000000005;
+            productType = "com.apple.product-type.bundle.unit-test";
+        };
+        100000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000007, 100000000000000000000008); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        100000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F51C88B09EFE52E7714DA77E, F7AE9EF09485DF6B5250A52A, FAAFC4226E4CFC0BCB66B0C9, FF50A4C70C1DA7AE4EC5AEED, FF0DE0FC277CDA8729A881E6, FED99F3DD853C9146D7DC48D, 10000000000000000000000A, F004C0F13D6924018574C8A6, F85D883FED17E1B0BF5859FC, F146143D2962EFB701709EB3, FA8DD908411872A80A1C0DEF); runOnlyForDeploymentPostprocessing = 0; };
+        100000000000000000000004 = {isa = PBXTargetDependency; target = A00000000000000000000004; };
+        100000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EPassNextTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        100000000000000000000006 = {isa = PBXGroup; children = (E51C88B09EFE52E7714DA77E, E7AE9EF09485DF6B5250A52A, EAAFC4226E4CFC0BCB66B0C9, EF50A4C70C1DA7AE4EC5AEED, EF0DE0FC277CDA8729A881E6, EED99F3DD853C9146D7DC48D, 100000000000000000000009, E004C0F13D6924018574C8A6, E85D883FED17E1B0BF5859FC, E146143D2962EFB701709EB3, EA8DD908411872A80A1C0DEF); path = Tests; sourceTree = "<group>"; };
+        100000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageJobTests.swift; sourceTree = "<group>"; };
+        10000000000000000000000A = {isa = PBXBuildFile; fileRef = 100000000000000000000009; };
+        E004C0F13D6924018574C8A6 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BmcMigrationTests.swift"; sourceTree = "<group>"; };
+        F004C0F13D6924018574C8A6 = {isa = PBXBuildFile; fileRef = E004C0F13D6924018574C8A6; };
+        E85D883FED17E1B0BF5859FC = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceTests.swift"; sourceTree = "<group>"; };
+        F85D883FED17E1B0BF5859FC = {isa = PBXBuildFile; fileRef = E85D883FED17E1B0BF5859FC; };
+        E146143D2962EFB701709EB3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FirmwareTests.swift"; sourceTree = "<group>"; };
+        F146143D2962EFB701709EB3 = {isa = PBXBuildFile; fileRef = E146143D2962EFB701709EB3; };
+        EA8DD908411872A80A1C0DEF = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CastTests.swift"; sourceTree = "<group>"; };
+        FA8DD908411872A80A1C0DEF = {isa = PBXBuildFile; fileRef = EA8DD908411872A80A1C0DEF; };
+        100000000000000000000007 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                BUNDLE_LOADER = "$(TEST_HOST)";
+                FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.tests;
+                PRODUCT_NAME = EPassNextTests;
+                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EPassNext.app/EPassNext";
+            };
+            name = Debug;
+        };
+        100000000000000000000008 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                BUNDLE_LOADER = "$(TEST_HOST)";
+                FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager.tests;
+                PRODUCT_NAME = EPassNextTests;
+                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EPassNext.app/EPassNext";
+            };
+            name = Release;
+        };
+        E3BC10A87469BE95CC9E79D9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PassHTTP.swift"; sourceTree = "<group>"; };
+        F3BC10A87469BE95CC9E79D9 = {isa = PBXBuildFile; fileRef = E3BC10A87469BE95CC9E79D9; };
+        E08062045A0B49CD2525D96D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecoveryImage.swift"; sourceTree = "<group>"; };
+        F08062045A0B49CD2525D96D = {isa = PBXBuildFile; fileRef = E08062045A0B49CD2525D96D; };
+        E98BF9EC0EF596201D107AB5 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialPassPreview.swift"; sourceTree = "<group>"; };
+        F98BF9EC0EF596201D107AB5 = {isa = PBXBuildFile; fileRef = E98BF9EC0EF596201D107AB5; };
+        E9B997723371FA11BA366FD0 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BmcMigrationPanel.swift"; sourceTree = "<group>"; };
+        F9B997723371FA11BA366FD0 = {isa = PBXBuildFile; fileRef = E9B997723371FA11BA366FD0; };
+        E8B1B83E86EF6C052DA43C83 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BmcMigration.swift"; sourceTree = "<group>"; };
+        F8B1B83E86EF6C052DA43C83 = {isa = PBXBuildFile; fileRef = E8B1B83E86EF6C052DA43C83; };
+        E531D948415E9BDCE18E705C = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/assets/licenses/bebas_neue-OFL.txt"; sourceTree = "<group>"; };
+        F531D948415E9BDCE18E705C = {isa = PBXBuildFile; fileRef = E531D948415E9BDCE18E705C; };
+        E445233C54F9BF9FC46F0280 = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/assets/material_editor/fonts/BebasNeue.otf"; sourceTree = "<group>"; };
+        F445233C54F9BF9FC46F0280 = {isa = PBXBuildFile; fileRef = E445233C54F9BF9FC46F0280; };
+        EDA95D566A3F82D95C74E732 = {isa = PBXFileReference; lastKnownFileType = folder; path = "../androidApp/src/main/assets/material_editor/c8"; sourceTree = "<group>"; };
+        FDA95D566A3F82D95C74E732 = {isa = PBXBuildFile; fileRef = EDA95D566A3F82D95C74E732; };
+        E10F38D0224D14F592BAA11D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackagePages.swift"; sourceTree = "<group>"; };
+        F10F38D0224D14F592BAA11D = {isa = PBXBuildFile; fileRef = E10F38D0224D14F592BAA11D; };
+        EB15D5FAB7B385D7A594DC2F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpdatesPage.swift"; sourceTree = "<group>"; };
+        FB15D5FAB7B385D7A594DC2F = {isa = PBXBuildFile; fileRef = EB15D5FAB7B385D7A594DC2F; };
+        E790E7EE6058E0F1F31ED4DD = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackageRepository.swift"; sourceTree = "<group>"; };
+        F790E7EE6058E0F1F31ED4DD = {isa = PBXBuildFile; fileRef = E790E7EE6058E0F1F31ED4DD; };
+        EF4C6AC180AB6DFDCFBADF81 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackageDevice.swift"; sourceTree = "<group>"; };
+        FF4C6AC180AB6DFDCFBADF81 = {isa = PBXBuildFile; fileRef = EF4C6AC180AB6DFDCFBADF81; };
+        E1D133A093B279949D08FD8D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Firmware.swift"; sourceTree = "<group>"; };
+        F1D133A093B279949D08FD8D = {isa = PBXBuildFile; fileRef = E1D133A093B279949D08FD8D; };
+        EE8AA8B06F7928D7FFF2F728 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayImagesPage.swift"; sourceTree = "<group>"; };
+        FE8AA8B06F7928D7FFF2F728 = {isa = PBXBuildFile; fileRef = EE8AA8B06F7928D7FFF2F728; };
+        E1E61B6B3C9B1A53BAAC708F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayCrop.swift"; sourceTree = "<group>"; };
+        F1E61B6B3C9B1A53BAAC708F = {isa = PBXBuildFile; fileRef = E1E61B6B3C9B1A53BAAC708F; };
+        E7FD27BCFEC30D208229826D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CastPage.swift"; sourceTree = "<group>"; };
+        F7FD27BCFEC30D208229826D = {isa = PBXBuildFile; fileRef = E7FD27BCFEC30D208229826D; };
+        EB1FE46F2B9F0091FCBF8C0A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreetPassPage.swift"; sourceTree = "<group>"; };
+        FB1FE46F2B9F0091FCBF8C0A = {isa = PBXBuildFile; fileRef = EB1FE46F2B9F0091FCBF8C0A; };
+        E55A720560CD2F1888088010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreetPass.swift"; sourceTree = "<group>"; };
+        F55A720560CD2F1888088010 = {isa = PBXBuildFile; fileRef = E55A720560CD2F1888088010; };
+        E9274BA323999E43F69EBB91 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialsPage.swift"; sourceTree = "<group>"; };
+        F9274BA323999E43F69EBB91 = {isa = PBXBuildFile; fileRef = E9274BA323999E43F69EBB91; };
+        ED3335D493181CD015F746C9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialStore.swift"; sourceTree = "<group>"; };
+        FD3335D493181CD015F746C9 = {isa = PBXBuildFile; fileRef = ED3335D493181CD015F746C9; };
+        E78DD94198654C31E9AD81FA = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialEditor.swift"; sourceTree = "<group>"; };
+        F78DD94198654C31E9AD81FA = {isa = PBXBuildFile; fileRef = E78DD94198654C31E9AD81FA; };
+        E8389E4B9844B05983B9D85C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MaterialDevice.swift"; sourceTree = "<group>"; };
+        F8389E4B9844B05983B9D85C = {isa = PBXBuildFile; fileRef = E8389E4B9844B05983B9D85C; };
+        E3082A88C599B1070461D9BA = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EppkReader.swift"; sourceTree = "<group>"; };
+        F3082A88C599B1070461D9BA = {isa = PBXBuildFile; fileRef = E3082A88C599B1070461D9BA; };
+        EBC2FFCD49E772083C710A56 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceSettings.swift"; sourceTree = "<group>"; };
+        FBC2FFCD49E772083C710A56 = {isa = PBXBuildFile; fileRef = EBC2FFCD49E772083C710A56; };
+        EE1BF213EA69480ADA58858A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceService.swift"; sourceTree = "<group>"; };
+        FE1BF213EA69480ADA58858A = {isa = PBXBuildFile; fileRef = EE1BF213EA69480ADA58858A; };
+        E1780BD7A9EE853D8D6D1555 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceFiles.swift"; sourceTree = "<group>"; };
+        F1780BD7A9EE853D8D6D1555 = {isa = PBXBuildFile; fileRef = E1780BD7A9EE853D8D6D1555; };
+        E0EF2D54D66EEA3D86E9C0B8 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceDebug.swift"; sourceTree = "<group>"; };
+        F0EF2D54D66EEA3D86E9C0B8 = {isa = PBXBuildFile; fileRef = E0EF2D54D66EEA3D86E9C0B8; };
+        EB5CE22B2750B60C3E7A6361 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CastStream.swift"; sourceTree = "<group>"; };
+        FB5CE22B2750B60C3E7A6361 = {isa = PBXBuildFile; fileRef = EB5CE22B2750B60C3E7A6361; };
+        E8762CCA0F43741EE7889818 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BadgeLibrary.swift"; sourceTree = "<group>"; };
+        F8762CCA0F43741EE7889818 = {isa = PBXBuildFile; fileRef = E8762CCA0F43741EE7889818; };
+        E0C0C18F3118CCD60B9EE788 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BadgeImport.swift"; sourceTree = "<group>"; };
+        F0C0C18F3118CCD60B9EE788 = {isa = PBXBuildFile; fileRef = E0C0C18F3118CCD60B9EE788; };
+        E2ACE4D5487F1DC355C3BB96 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BadgeEditor.swift"; sourceTree = "<group>"; };
+        F2ACE4D5487F1DC355C3BB96 = {isa = PBXBuildFile; fileRef = E2ACE4D5487F1DC355C3BB96; };
+        E43A266414E19E2752C640B4 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BLETransport.swift"; sourceTree = "<group>"; };
+        F43A266414E19E2752C640B4 = {isa = PBXBuildFile; fileRef = E43A266414E19E2752C640B4; };
+        E9B7B5E3FAECB399029120C2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BLEProtocol.swift"; sourceTree = "<group>"; };
+        F9B7B5E3FAECB399029120C2 = {isa = PBXBuildFile; fileRef = E9B7B5E3FAECB399029120C2; };
+        EE6194DFD74E4DB8D7CA6B0B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BLEDeviceLink.swift"; sourceTree = "<group>"; };
+        FE6194DFD74E4DB8D7CA6B0B = {isa = PBXBuildFile; fileRef = EE6194DFD74E4DB8D7CA6B0B; };
+        E9407216E04850859F3414A7 = {isa = PBXFileReference; lastKnownFileType = folder; path = "../androidApp/src/main/assets/material_editor/logo"; sourceTree = "<group>"; };
+        F9407216E04850859F3414A7 = {isa = PBXBuildFile; fileRef = E9407216E04850859F3414A7; };
+        E28589FFAD371C4188EEF1B1 = {isa = PBXFileReference; lastKnownFileType = folder; path = "../androidApp/src/main/assets/material_editor/class_icons"; sourceTree = "<group>"; };
+        F28589FFAD371C4188EEF1B1 = {isa = PBXBuildFile; fileRef = E28589FFAD371C4188EEF1B1; };
+        EFFB876E232116D4631E032D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BadgePixels.swift"; sourceTree = "<group>"; };
+        FFFB876E232116D4631E032D = {isa = PBXBuildFile; fileRef = EFFB876E232116D4631E032D; };
+        E5553DA2C2964A39CD4F194A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BadgeArtwork.swift"; sourceTree = "<group>"; };
+        F5553DA2C2964A39CD4F194A = {isa = PBXBuildFile; fileRef = E5553DA2C2964A39CD4F194A; };
+        D00000000000000000000001 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/weichsel/ZIPFoundation.git"; requirement = {kind = exactVersion; version = 0.9.21; }; };
+        D00000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = D00000000000000000000001; productName = ZIPFoundation; };
+        D00000000000000000000003 = {isa = PBXBuildFile; productRef = D00000000000000000000002; };
         A00000000000000000000001 = {
             isa = PBXProject;
             buildConfigurationList = A00000000000000000000010;
@@ -12,20 +305,83 @@
             hasScannedForEncodings = 0;
             knownRegions = (zh_CN, en, Base);
             mainGroup = A00000000000000000000002;
+            packageReferences = (D00000000000000000000001);
             productRefGroup = A00000000000000000000003;
             projectDirPath = "";
             projectRoot = "";
-            targets = (A00000000000000000000004);
+            targets = (A00000000000000000000004, 100000000000000000000001, 200000000000000000000001, 300000000000000000000001);
         };
-        A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000006, A00000000000000000000007, A0000000000000000000000C, A00000000000000000000003); sourceTree = "<group>"; };
-        A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000005); name = Products; sourceTree = "<group>"; };
+        A00000000000000000000002 = {isa = PBXGroup; children = (E721FB2A3FF7386132B82B3D, E3501219BACAD41F7F6511EB, EC7DD8A20A3AA2AD7FBF482D, E44764C79508E64CC0831560, E655159CB63DFE7E92E23BF0, E734BAD01F2AD80ABE6FB907, E88413AC6897DEEE5DF3F984, EA74B9CCDB3DBEE38545480E, A00000000000000000000006, C50000000000000000000001, C50000000000000000000002,
+            E4E5B552F7AB5341906389B5,
+            E6DE8B9B719CF8002CBD8394,
+            E3BC10A87469BE95CC9E79D9,
+            E08062045A0B49CD2525D96D,
+            E98BF9EC0EF596201D107AB5,
+            E9B997723371FA11BA366FD0,
+            E8B1B83E86EF6C052DA43C83,
+            E531D948415E9BDCE18E705C,
+            E445233C54F9BF9FC46F0280,
+            EDA95D566A3F82D95C74E732,
+            E10F38D0224D14F592BAA11D,
+            EB15D5FAB7B385D7A594DC2F,
+            E790E7EE6058E0F1F31ED4DD,
+            EF4C6AC180AB6DFDCFBADF81,
+            E1D133A093B279949D08FD8D,
+            EE8AA8B06F7928D7FFF2F728,
+            E1E61B6B3C9B1A53BAAC708F,
+            E7FD27BCFEC30D208229826D,
+            EB1FE46F2B9F0091FCBF8C0A,
+            E55A720560CD2F1888088010,
+            E9274BA323999E43F69EBB91,
+            ED3335D493181CD015F746C9,
+            E78DD94198654C31E9AD81FA,
+            E8389E4B9844B05983B9D85C,
+            E3082A88C599B1070461D9BA,
+            EBC2FFCD49E772083C710A56,
+            EE1BF213EA69480ADA58858A,
+            E1780BD7A9EE853D8D6D1555,
+            E0EF2D54D66EEA3D86E9C0B8,
+            EB5CE22B2750B60C3E7A6361,
+            E8762CCA0F43741EE7889818,
+            E0C0C18F3118CCD60B9EE788,
+            E2ACE4D5487F1DC355C3BB96,
+            E43A266414E19E2752C640B4,
+            E9B7B5E3FAECB399029120C2,
+            EE6194DFD74E4DB8D7CA6B0B,
+            E9407216E04850859F3414A7,
+            E28589FFAD371C4188EEF1B1,
+            EFFB876E232116D4631E032D,
+            E5553DA2C2964A39CD4F194A, A00000000000000000000007, A0000000000000000000000C,
+            B00000000000000000000001,
+            B00000000000000000000002,
+            B00000000000000000000003,
+            B00000000000000000000004,
+            B00000000000000000000005,
+            B00000000000000000000006,
+            B00000000000000000000007,
+            B00000000000000000000008,
+            B00000000000000000000009,
+            B0000000000000000000000A,
+            B0000000000000000000000B,
+            B0000000000000000000000C,
+            B0000000000000000000000D,
+            B0000000000000000000000E,
+            B0000000000000000000000F,
+            B00000000000000000000010,
+            200000000000000000000013,
+            200000000000000000000014,
+            200000000000000000000015,
+            200000000000000000000016, 200000000000000000000017,
+            100000000000000000000006, 300000000000000000000006, A00000000000000000000003); sourceTree = "<group>"; };
+        A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000005, 100000000000000000000005, 200000000000000000000005, 300000000000000000000005); name = Products; sourceTree = "<group>"; };
         A00000000000000000000004 = {
             isa = PBXNativeTarget;
             buildConfigurationList = A00000000000000000000011;
-            buildPhases = (A00000000000000000000008, A00000000000000000000009, A0000000000000000000000A, A0000000000000000000000E);
+            buildPhases = (C50000000000000000000006, A00000000000000000000008, A00000000000000000000009, A0000000000000000000000A, A0000000000000000000000E, 200000000000000000000006);
             buildRules = ();
-            dependencies = ();
+            dependencies = (200000000000000000000004);
             name = EPassNext;
+            packageProductDependencies = (D00000000000000000000002);
             productName = EPassNext;
             productReference = A00000000000000000000005;
             productType = "com.apple.product-type.application";
@@ -43,23 +399,115 @@
             outputPaths = ();
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -eu\nif [ \"YES\" = \"${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+            shellScript = "set -eu\nif [ \"YES\" = \"${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\n./gradlew --configure-on-demand :shared:embedAndSignAppleFrameworkForXcode\n";
         };
-        A00000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000B); runOnlyForDeploymentPostprocessing = 0; };
-        A0000000000000000000000A = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F721FB2A3FF7386132B82B3D, F3501219BACAD41F7F6511EB, FC7DD8A20A3AA2AD7FBF482D, F44764C79508E64CC0831560, F655159CB63DFE7E92E23BF0, F734BAD01F2AD80ABE6FB907, F88413AC6897DEEE5DF3F984, FA74B9CCDB3DBEE38545480E, A0000000000000000000000B, C50000000000000000000004,
+            F4E5B552F7AB5341906389B5,
+            F6DE8B9B719CF8002CBD8394,
+            F3BC10A87469BE95CC9E79D9,
+            F08062045A0B49CD2525D96D,
+            F98BF9EC0EF596201D107AB5,
+            F9B997723371FA11BA366FD0,
+            F8B1B83E86EF6C052DA43C83,
+            F10F38D0224D14F592BAA11D,
+            FB15D5FAB7B385D7A594DC2F,
+            F790E7EE6058E0F1F31ED4DD,
+            FF4C6AC180AB6DFDCFBADF81,
+            F1D133A093B279949D08FD8D,
+            FE8AA8B06F7928D7FFF2F728,
+            F1E61B6B3C9B1A53BAAC708F,
+            F7FD27BCFEC30D208229826D,
+            FB1FE46F2B9F0091FCBF8C0A,
+            F55A720560CD2F1888088010,
+            F9274BA323999E43F69EBB91,
+            FD3335D493181CD015F746C9,
+            F78DD94198654C31E9AD81FA,
+            F8389E4B9844B05983B9D85C,
+            F3082A88C599B1070461D9BA,
+            FBC2FFCD49E772083C710A56,
+            FE1BF213EA69480ADA58858A,
+            F1780BD7A9EE853D8D6D1555,
+            F0EF2D54D66EEA3D86E9C0B8,
+            FB5CE22B2750B60C3E7A6361,
+            F8762CCA0F43741EE7889818,
+            F0C0C18F3118CCD60B9EE788,
+            F2ACE4D5487F1DC355C3BB96,
+            F43A266414E19E2752C640B4,
+            F9B7B5E3FAECB399029120C2,
+            FE6194DFD74E4DB8D7CA6B0B,
+            FFFB876E232116D4631E032D,
+            F5553DA2C2964A39CD4F194A,
+            C00000000000000000000001,
+            C00000000000000000000002,
+            C00000000000000000000003,
+            C00000000000000000000004,
+            C00000000000000000000005); runOnlyForDeploymentPostprocessing = 0; };
+        A0000000000000000000000A = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (D00000000000000000000003); runOnlyForDeploymentPostprocessing = 0; };
         A0000000000000000000000B = {isa = PBXBuildFile; fileRef = A00000000000000000000006; };
         A0000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../shared/src/androidMain/res/drawable-nodpi/epass_next_silk.png"; sourceTree = "<group>"; };
         A0000000000000000000000D = {isa = PBXBuildFile; fileRef = A0000000000000000000000C; };
-        A0000000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000D); runOnlyForDeploymentPostprocessing = 0; };
+        A0000000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000D,
+            F531D948415E9BDCE18E705C,
+            F445233C54F9BF9FC46F0280,
+            FDA95D566A3F82D95C74E732,
+            F9407216E04850859F3414A7,
+            F28589FFAD371C4188EEF1B1,
+            C00000000000000000000006,
+            C00000000000000000000007,
+            C00000000000000000000008,
+            C00000000000000000000009,
+            C0000000000000000000000A,
+            C0000000000000000000000B,
+            C0000000000000000000000C,
+            C0000000000000000000000D,
+            C0000000000000000000000E,
+            C0000000000000000000000F,
+            C00000000000000000000010); runOnlyForDeploymentPostprocessing = 0; };
+        B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DeviceDashboard.swift"; sourceTree = "<group>"; };
+        C00000000000000000000001 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
+        B00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryPage.swift"; sourceTree = "<group>"; };
+        C00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000002; };
+        B00000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LogoView.swift"; sourceTree = "<group>"; };
+        C00000000000000000000003 = {isa = PBXBuildFile; fileRef = B00000000000000000000003; };
+        B00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NearbyScanner.swift"; sourceTree = "<group>"; };
+        C00000000000000000000004 = {isa = PBXBuildFile; fileRef = B00000000000000000000004; };
+        B00000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NextTheme.swift"; sourceTree = "<group>"; };
+        C00000000000000000000005 = {isa = PBXBuildFile; fileRef = B00000000000000000000005; };
+        B00000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+        C00000000000000000000006 = {isa = PBXBuildFile; fileRef = B00000000000000000000006; };
+        B00000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/res/font/jost.ttf"; sourceTree = "<group>"; };
+        C00000000000000000000007 = {isa = PBXBuildFile; fileRef = B00000000000000000000007; };
+        B00000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/res/font/barlow.ttf"; sourceTree = "<group>"; };
+        C00000000000000000000008 = {isa = PBXBuildFile; fileRef = B00000000000000000000008; };
+        B00000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/res/font/chakra_petch_bold.ttf"; sourceTree = "<group>"; };
+        C00000000000000000000009 = {isa = PBXBuildFile; fileRef = B00000000000000000000009; };
+        B0000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/res/font/space_mono.ttf"; sourceTree = "<group>"; };
+        C0000000000000000000000A = {isa = PBXBuildFile; fileRef = B0000000000000000000000A; };
+        B0000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = file; path = "../androidApp/src/main/res/font/ibm_plex_mono.ttf"; sourceTree = "<group>"; };
+        C0000000000000000000000B = {isa = PBXBuildFile; fileRef = B0000000000000000000000B; };
+        B0000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = text; path = "../androidApp/src/main/assets/licenses/jost-OFL.txt"; sourceTree = "<group>"; };
+        C0000000000000000000000C = {isa = PBXBuildFile; fileRef = B0000000000000000000000C; };
+        B0000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text; path = "../androidApp/src/main/assets/licenses/barlow-OFL.txt"; sourceTree = "<group>"; };
+        C0000000000000000000000D = {isa = PBXBuildFile; fileRef = B0000000000000000000000D; };
+        B0000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = text; path = "../androidApp/src/main/assets/licenses/chakra_petch_bold-OFL.txt"; sourceTree = "<group>"; };
+        C0000000000000000000000E = {isa = PBXBuildFile; fileRef = B0000000000000000000000E; };
+        B0000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = text; path = "../androidApp/src/main/assets/licenses/space_mono-OFL.txt"; sourceTree = "<group>"; };
+        C0000000000000000000000F = {isa = PBXBuildFile; fileRef = B0000000000000000000000F; };
+        B00000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = text; path = "../androidApp/src/main/assets/licenses/ibm_plex_mono-OFL.txt"; sourceTree = "<group>"; };
+        C00000000000000000000010 = {isa = PBXBuildFile; fileRef = B00000000000000000000010; };
         A00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000012, A00000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         A00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000014, A00000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         A00000000000000000000012 = {
             isa = XCBuildConfiguration;
             buildSettings = {
                 SDKROOT = iphoneos;
+                CURRENT_PROJECT_VERSION = 8;
+                MARKETING_VERSION = 0.2.0;
                 ENABLE_USER_SCRIPT_SANDBOXING = NO;
                 IPHONEOS_DEPLOYMENT_TARGET = 16.0;
                 SWIFT_VERSION = 5.0;
+                ONLY_ACTIVE_ARCH = YES;
+                ENABLE_TESTABILITY = YES;
                 SWIFT_OPTIMIZATION_LEVEL = "-Onone";
             };
             name = Debug;
@@ -68,6 +516,8 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 SDKROOT = iphoneos;
+                CURRENT_PROJECT_VERSION = 8;
+                MARKETING_VERSION = 0.2.0;
                 ENABLE_USER_SCRIPT_SANDBOXING = NO;
                 IPHONEOS_DEPLOYMENT_TARGET = 16.0;
                 SWIFT_VERSION = 5.0;
@@ -78,11 +528,20 @@
         A00000000000000000000014 = {
             isa = XCBuildConfiguration;
             buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
+                EPASS_HOTSPOT = NO;
+                EPASS_ENTITLEMENTS_NO = Manager.entitlements;
+                EPASS_ENTITLEMENTS_YES = "Manager-Hotspot.entitlements";
+                CODE_SIGN_ENTITLEMENTS = "$(EPASS_ENTITLEMENTS_$(EPASS_HOTSPOT))";
                 INFOPLIST_FILE = Info.plist;
-                OTHER_LDFLAGS = ("$(inherited)", "-framework", "EPassShared");
+                OTHER_LDFLAGS = ("$(inherited)", "-framework", "EPassShared", "-lx265", "-lc++");
                 PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager;
+                HEADER_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/include");
+                LIBRARY_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/lib");
+                SWIFT_OBJC_BRIDGING_HEADER = CastX265.h;
                 PRODUCT_NAME = EPassNext;
                 TARGETED_DEVICE_FAMILY = "1,2";
             };
@@ -91,11 +550,20 @@
         A00000000000000000000015 = {
             isa = XCBuildConfiguration;
             buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
+                EPASS_HOTSPOT = NO;
+                EPASS_ENTITLEMENTS_NO = Manager.entitlements;
+                EPASS_ENTITLEMENTS_YES = "Manager-Hotspot.entitlements";
+                CODE_SIGN_ENTITLEMENTS = "$(EPASS_ENTITLEMENTS_$(EPASS_HOTSPOT))";
                 INFOPLIST_FILE = Info.plist;
-                OTHER_LDFLAGS = ("$(inherited)", "-framework", "EPassShared");
+                OTHER_LDFLAGS = ("$(inherited)", "-framework", "EPassShared", "-lx265", "-lc++");
                 PRODUCT_BUNDLE_IDENTIFIER = cc.iccmc.epassnext.manager;
+                HEADER_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/include");
+                LIBRARY_SEARCH_PATHS = ("$(inherited)", "$(DERIVED_FILE_DIR)/x265/lib");
+                SWIFT_OBJC_BRIDGING_HEADER = CastX265.h;
                 PRODUCT_NAME = EPassNext;
                 TARGETED_DEVICE_FAMILY = "1,2";
             };
