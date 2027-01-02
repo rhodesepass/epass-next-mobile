@@ -1,15 +1,14 @@
 package cc.iccmc.epassnext.manager.material.pass
 
-import cc.iccmc.epassnext.manager.model.OverlayConfig
 import cc.iccmc.epassnext.manager.model.OverlayType
 import kotlin.math.abs
 
 // 对齐 drm_app_neo/src/prts/operators.c、src/overlay/opinfo.c 与 pass_cards.c 的通行证与图片叠加渲染引擎。
 
-internal const val OPINFO_PASS_DURATION_US = 3_000_000L
-internal const val PASS_END_MS = 3000
-internal const val PASS_EXIT_MS = 500
-internal const val PASS_STEP_US = 1_000_000L / 30L
+const val OPINFO_PASS_DURATION_US = 3_000_000L
+const val PASS_END_MS = 3000
+const val PASS_EXIT_MS = 500
+const val PASS_STEP_US = 1_000_000L / 30L
 
 private const val ICE = 0xFF8FEEFF.toInt()
 private const val SKY = 0xFF3DBDFF.toInt()
@@ -48,7 +47,7 @@ private const val ARK_LEFT_END = 840
 private const val ARK_RIGHT_END = 630
 private const val ARK_BARCODE_END = 1440
 
-internal class OverlayDecodedImages(
+class OverlayDecodedImages(
     val classIcon: ArgbImage? = null,
     val logo: ArgbImage? = null,
     val icon: ArgbImage? = null,
@@ -57,7 +56,7 @@ internal class OverlayDecodedImages(
     val fullImage: ArgbImage? = null,
 )
 
-internal data class RenderResult(
+data class RenderResult(
     val visible: Boolean,
     val offsetY: Int,
 )
@@ -112,10 +111,10 @@ private class CardRuntimeState(
     var structured: Boolean = true,
 ) : PassCardState(art, accent, hasLogo)
 
-internal fun isAcademyPass(desc: String): Boolean =
+fun isAcademyPass(desc: String): Boolean =
     desc == "Blue Archive." || desc == "Blue Archive" || desc.startsWith("Blue Archive - ")
 
-internal fun isTalosPass(label: String?): Boolean {
+fun isTalosPass(label: String?): Boolean {
     if (label.isNullOrEmpty()) return false
     val prefixLen = "ENDFIELD TALOS-II".length
     if (!label.startsWith("ENDFIELD TALOS-II") && !label.startsWith("ENDFILED TALOS-II")) {
@@ -126,19 +125,19 @@ internal fun isTalosPass(label: String?): Boolean {
 
 private fun safeStrcpyUtf8(text: String, cap: Int): String {
     if (text.isEmpty() || cap <= 1) return ""
-    val bytes = text.toByteArray(Charsets.UTF_8)
+    val bytes = text.encodeToByteArray()
     if (bytes.size < cap) return text
     var n = cap - 1
     while (n > 0 && (bytes[n].toInt() and 0xC0) == 0x80) {
         n--
     }
-    return String(bytes, 0, n, Charsets.UTF_8)
+    return bytes.decodeToString(0, n)
 }
 
 private fun profileText(raw: String?, cap: Int): String {
     if (raw.isNullOrEmpty() || cap <= 1) return ""
     val trimmedStart = raw.trimStart(' ', '\t', '\r', '\n')
-    val bytes = trimmedStart.toByteArray(Charsets.UTF_8)
+    val bytes = trimmedStart.encodeToByteArray()
     var n = bytes.size
     if (n >= cap) {
         n = cap - 1
@@ -154,7 +153,7 @@ private fun profileText(raw: String?, cap: Int): String {
             break
         }
     }
-    return String(bytes, 0, n, Charsets.UTF_8)
+    return bytes.decodeToString(0, n)
 }
 
 private fun cloneImage(img: ArgbImage?): ArgbImage? {
@@ -228,7 +227,7 @@ private fun studentRail(card: CardRuntimeState, name: String, raster: GlyphRaste
     val visible = minOf(count, 32)
     card.railCells = maxOf(14, visible)
     for (i in 0 until visible) {
-        val glyph = if (i == visible - 1 && count > visible) "…" else String(Character.toChars(cps[i]))
+        val glyph = if (i == visible - 1 && count > visible) "…" else glyphString(cps[i])
         val center = ((2 * i + 1) * 508) / (2 * card.railCells)
         themeText(card.art, 320, center - 6, 36, 12, glyph, WHITE, TextAlign.CENTER, raster)
     }
@@ -631,8 +630,8 @@ private fun endfieldIdle(p: ThemeFrame) {
 
 private enum class SessionMode { NONE, IMAGE, ARKNIGHTS, CARD }
 
-internal class OpinfoSession {
-    val palette = C8Palette()
+class OpinfoSession {
+    private val palette = C8Palette()
     val c8 = ByteArray(OVERLAY_BUF_PIXELS)
     val argb32 = IntArray(OVERLAY_BUF_PIXELS)
 
@@ -658,7 +657,7 @@ internal class OpinfoSession {
     }
 
     fun prepare(
-        overlay: OverlayConfig,
+        overlay: PassOverlay,
         materialName: String,
         materialDescription: String,
         images: OverlayDecodedImages,
@@ -673,7 +672,7 @@ internal class OpinfoSession {
         c8.fill(0)
         argb32.fill(0)
 
-        if (overlay is OverlayConfig.None) {
+        if (overlay.type == OverlayType.None) {
             mode = SessionMode.NONE
             return
         }
@@ -681,11 +680,11 @@ internal class OpinfoSession {
         val effectiveName = materialName.trim().ifEmpty { "未命名素材" }
         val effectiveDesc = materialDescription.trim().ifEmpty { "(无描述)" }
 
-        when (overlay) {
-            is OverlayConfig.None -> {
+        when (overlay.type) {
+            OverlayType.None -> {
                 mode = SessionMode.NONE
             }
-            is OverlayConfig.Image -> {
+            OverlayType.Image -> {
                 if (isAcademyPass(effectiveDesc)) {
                     prepareBlueArchiveFullImage(images.fullImage)
                     return
@@ -705,16 +704,16 @@ internal class OpinfoSession {
                 fbCopyArgbRect(full, 0, 0, full.width, full.height, screen, 0, 0, full.width, full.height)
                 palette.expandToArgb32(c8, argb32)
             }
-            is OverlayConfig.Arknights -> {
+            OverlayType.Arknights -> {
                 prepareArkOrEndfield(
                     isArkInput = true,
-                    rawRhodes = overlay.topLeftRhodesText,
-                    opn = overlay.operatorName,
-                    opc = overlay.operatorCode,
-                    bct = overlay.barcodeText,
-                    aux = overlay.auxText,
-                    stf = overlay.staffText,
-                    trbt = overlay.topRightBarText,
+                    rawRhodes = overlay.text["top_left_rhodes"].orEmpty(),
+                    opn = overlay.text["operator_name"].orEmpty(),
+                    opc = overlay.text["operator_code"].orEmpty(),
+                    bct = overlay.text["barcode_text"].orEmpty(),
+                    aux = overlay.text["aux_text"].orEmpty(),
+                    stf = overlay.text["staff_text"].orEmpty(),
+                    trbt = overlay.text["top_right_bar_text"].orEmpty(),
                     opaquePanel = false,
                     color = (overlay.color.toInt() or (0xFF shl 24)),
                     effectiveName = effectiveName,
@@ -723,7 +722,7 @@ internal class OpinfoSession {
                     glyphRasterizer = glyphRasterizer,
                 )
             }
-            is OverlayConfig.Profile -> {
+            else -> {
                 if (overlay.type == OverlayType.Endfield) {
                     prepareArkOrEndfield(
                         isArkInput = false,
@@ -870,7 +869,7 @@ internal class OpinfoSession {
     }
 
     private fun prepareBlueArchive(
-        overlay: OverlayConfig.Profile,
+        overlay: PassOverlay,
         effectiveName: String,
         images: OverlayDecodedImages,
         glyphRasterizer: GlyphRasterizer,
@@ -960,7 +959,7 @@ internal class OpinfoSession {
     }
 
     private fun prepareThemeCard(
-        overlay: OverlayConfig.Profile,
+        overlay: PassOverlay,
         effectiveName: String,
         images: OverlayDecodedImages,
         glyphRasterizer: GlyphRasterizer,
@@ -1068,7 +1067,7 @@ internal class OpinfoSession {
         )
         if (elapsedMs >= PASS_END_MS && exitMs <= 0) {
             if (prev < PASS_END_MS) {
-                System.arraycopy(c.art.pixels, 0, c8, 0, OVERLAY_BUF_PIXELS)
+                c.art.pixels.copyInto(c8, 0, 0, OVERLAY_BUF_PIXELS)
             }
             when {
                 c.design != null -> c.design.idle(frame)
@@ -1113,7 +1112,7 @@ internal class OpinfoSession {
             for (y in first until last) {
                 val w = if (y < S(39)) ARK_LEFT_W else ((edge - y) * 2 + S(4)).coerceIn(0, ARK_LEFT_W)
                 if (w > 0) {
-                    System.arraycopy(a.left.pixels, y * ARK_LEFT_W, fb.pixels, y * OVERLAY_WIDTH, w)
+                    a.left.pixels.copyInto(fb.pixels, y * OVERLAY_WIDTH, y * ARK_LEFT_W, y * ARK_LEFT_W + w)
                 }
                 if (w in 1 until S(58)) {
                     fbFillRect(fb, w - S(2), y, S(2), 1, a.accent)
@@ -1307,7 +1306,7 @@ internal class OpinfoSession {
                 val fixed = arkScale(a.codePoints.size, code)
                 val sb = StringBuilder(p.operatorCode.length)
                 for (i in 0 until fixed) {
-                    sb.appendCodePoint(a.codePoints[i])
+                    sb.append(glyphString(a.codePoints[i]))
                 }
                 var i = 0
                 while (i < 3 && fixed + i < a.codePoints.size) {

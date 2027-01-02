@@ -5,12 +5,12 @@ import kotlin.math.abs
 // 对齐 drm_app_neo/src/render/fbdraw.c、pass_theme.c 与 pass_cards.c 的 720x1280 C8 绘图原语。
 
 internal const val UI_SCALE = 2
-internal const val OVERLAY_WIDTH = 720
-internal const val OVERLAY_HEIGHT = 1280
+const val OVERLAY_WIDTH = 720
+const val OVERLAY_HEIGHT = 1280
 internal const val OVERLAY_BUF_PIXELS = OVERLAY_WIDTH * OVERLAY_HEIGHT
 internal const val THEME_ONE = 1024
 
-internal enum class FontRole { BODY, TITLE, DISPLAY }
+enum class FontRole { BODY, TITLE, DISPLAY }
 internal enum class TextAlign { LEFT, CENTER, RIGHT }
 
 internal fun S(v: Int): Int = v * UI_SCALE
@@ -110,14 +110,14 @@ internal fun easeInOutOffsetY(elapsedUs: Long, durationUs: Long, height: Int): I
     return height + ((bez * -height) shr CUBIC_BITS)
 }
 
-internal class RasterizedLine(
+class RasterizedLine(
     val width: Int,
     val height: Int,
     val baselineOffset: Int,
     val alpha: ByteArray,
 )
 
-internal interface GlyphRasterizer {
+interface GlyphRasterizer {
     fun measureWidth(text: String, role: FontRole, px: Int, letterSpace: Int): Int
     fun measureGlyphWidth(cp: Int, role: FontRole, px: Int): Int
     fun hasGlyph(cp: Int, role: FontRole, px: Int): Boolean
@@ -164,7 +164,7 @@ internal class C8Surface(
     val offset: Int = 0,
 )
 
-internal class ArgbImage(
+class ArgbImage(
     val pixels: IntArray,
     val width: Int,
     val height: Int,
@@ -274,7 +274,7 @@ internal fun fbCopyRect(
     for (j in 0 until h) {
         val sOff = src.offset + (sy + j) * src.width + sx
         val dOff = dst.offset + (dy + j) * dst.width + dx
-        System.arraycopy(sp, sOff, dp, dOff, w)
+        sp.copyInto(dp, dOff, sOff, sOff + w)
     }
 }
 
@@ -618,14 +618,28 @@ internal fun fbDrawBarcodeRot90(
     }
 }
 
-internal fun String.codePointsList(): IntArray {
+private fun String.glyphAt(index: Int): Int {
+    val first = this[index]
+    val next = getOrNull(index + 1)
+    return if (first.isHighSurrogate() && next != null && next.isLowSurrogate()) {
+        0x10000 + ((first.code - 0xd800) shl 10) + next.code - 0xdc00
+    } else first.code
+}
+
+internal fun glyphString(cp: Int): String {
+    if (cp < 0x10000) return cp.toChar().toString()
+    val scalar = cp - 0x10000
+    return charArrayOf((0xd800 + (scalar shr 10)).toChar(), (0xdc00 + (scalar and 1023)).toChar()).concatToString()
+}
+
+fun String.codePointsList(): IntArray {
     val out = IntArray(length)
     var n = 0
     var i = 0
     while (i < length) {
-        val cp = Character.codePointAt(this, i)
+        val cp = glyphAt(i)
         out[n++] = cp
-        i += Character.charCount(cp)
+        i += if (cp >= 0x10000) 2 else 1
     }
     return if (n == out.size) out else out.copyOf(n)
 }
@@ -636,15 +650,15 @@ internal fun profileGlyphs(src: String, role: FontRole, basePx: Int, raster: Gly
     var usedBytes = 0
     var i = 0
     while (i < src.length) {
-        val cp = Character.codePointAt(src, i)
-        i += Character.charCount(cp)
+        val cp = src.glyphAt(i)
+        i += if (cp >= 0x10000) 2 else 1
         if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue
         val next = when {
             cp < 32 || cp == 0x3000 -> " "
             !raster.hasGlyph(cp, role, px) -> "·"
-            else -> String(Character.toChars(cp))
+            else -> glyphString(cp)
         }
-        val len = next.toByteArray(Charsets.UTF_8).size
+        val len = next.encodeToByteArray().size
         if (usedBytes + len >= maxBytes) break
         sb.append(next)
         usedBytes += len
@@ -708,15 +722,15 @@ internal fun themeText(
         val acc = StringBuilder()
         var idx = 0
         while (idx < clean.length) {
-            val cp = Character.codePointAt(clean, idx)
-            idx += Character.charCount(cp)
+            val cp = clean.glyphAt(idx)
+            idx += if (cp >= 0x10000) 2 else 1
             val gw = raster.measureGlyphWidth(cp, FontRole.BODY, S(pxBase))
             if (used + gw > room) {
                 acc.append('…')
                 break
             }
             used += gw
-            acc.appendCodePoint(cp)
+            acc.append(glyphString(cp))
         }
         clean = acc.toString()
         width = raster.measureWidth(clean, FontRole.BODY, S(pxBase), 0)

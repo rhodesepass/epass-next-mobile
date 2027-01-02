@@ -121,6 +121,7 @@ import cc.iccmc.epassnext.manager.material.pass.OVERLAY_HEIGHT
 import cc.iccmc.epassnext.manager.material.pass.OVERLAY_WIDTH
 import cc.iccmc.epassnext.manager.material.pass.OpinfoSession
 import cc.iccmc.epassnext.manager.material.pass.PASS_STEP_US
+import cc.iccmc.epassnext.manager.material.pass.prepare
 import cc.iccmc.epassnext.manager.material.pass.decodeOverlayImages
 import cc.iccmc.epassnext.manager.model.MaterialCropCalculator
 import cc.iccmc.epassnext.manager.model.MaterialEditorTab
