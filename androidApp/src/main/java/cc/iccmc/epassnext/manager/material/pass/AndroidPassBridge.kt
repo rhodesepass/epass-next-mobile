@@ -244,3 +244,30 @@ internal fun decodeOverlayImages(context: Context, overlay: OverlayConfig): Over
         }
     }
 }
+
+/** Keep Android URI and preset selection outside the platform-independent rasterizer. */
+internal fun OpinfoSession.prepare(
+    overlay: OverlayConfig,
+    materialName: String,
+    materialDescription: String,
+    images: OverlayDecodedImages,
+    c8Assets: C8AssetSet,
+    glyphRasterizer: GlyphRasterizer,
+) {
+    val model = when (overlay) {
+        is OverlayConfig.None -> PassOverlay(overlay.type)
+        is OverlayConfig.Image -> PassOverlay(overlay.type, durationMs = overlay.durationMs)
+        is OverlayConfig.Arknights -> PassOverlay(overlay.type, mapOf(
+            "top_left_rhodes" to overlay.topLeftRhodesText,
+            "operator_name" to overlay.operatorName,
+            "operator_code" to overlay.operatorCode,
+            "barcode_text" to overlay.barcodeText,
+            "aux_text" to overlay.auxText,
+            "staff_text" to overlay.staffText,
+            "top_right_bar_text" to overlay.topRightBarText,
+        ), overlay.color)
+        is OverlayConfig.Profile -> PassOverlay(overlay.type, overlay.text, overlay.color, overlay.rating,
+            overlay.opaquePanel, fullImage = overlay.fullImage)
+    }
+    prepare(model, materialName, materialDescription, images, c8Assets, glyphRasterizer)
+}

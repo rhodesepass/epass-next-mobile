@@ -3,21 +3,6 @@ package cc.iccmc.epassnext.manager.material.pass
 import android.content.res.AssetManager
 import java.io.File
 
-internal class C8Asset(
-    val width: Int,
-    val height: Int,
-    val pixels: ByteArray,
-)
-
-internal class C8AssetSet(
-    val akBar: C8Asset,
-    val btmLeftBar: C8Asset,
-    val topLeftRect: C8Asset,
-    val topLeftRhodes: C8Asset,
-    val topRightBar: C8Asset,
-    val topRightArrow: C8Asset,
-)
-
 internal object C8Assets {
     private const val ASSET_DIR = "material_editor/c8"
 
@@ -28,40 +13,11 @@ internal object C8Assets {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            return loadSet { name ->
+            return PassArtwork.loadSet { name ->
                 assets.open("$ASSET_DIR/$name").use { it.readBytes() }
             }.also { cached = it }
         }
     }
 
-    fun fromDirectory(dir: File): C8AssetSet = loadSet { File(dir, it).readBytes() }
-
-    private fun loadSet(read: (String) -> ByteArray): C8AssetSet =
-        C8AssetSet(
-            akBar = parseC8(read("ak_bar_2x.c8")),
-            btmLeftBar = parseC8(read("btm_left_bar_2x.c8")),
-            topLeftRect = parseC8(read("top_left_rect_2x.c8")),
-            topLeftRhodes = parseC8(read("top_left_rhodes_2x.c8")),
-            topRightBar = parseC8(read("top_right_bar_2x.c8")),
-            topRightArrow = parseC8(read("top_right_arrow_2x.c8")),
-        )
-
-    private fun parseC8(bytes: ByteArray): C8Asset {
-        require(
-            bytes.size >= 8 &&
-                (bytes[0].toInt() and 0xFF) == 0x43 &&
-                (bytes[1].toInt() and 0xFF) == 0x38 &&
-                (bytes[2].toInt() and 0xFF) == 0x41 &&
-                (bytes[3].toInt() and 0xFF) == 0x00,
-        ) { "无效的 .c8 资源头" }
-        val width = (bytes[4].toInt() and 0xFF) or ((bytes[5].toInt() and 0xFF) shl 8)
-        val height = (bytes[6].toInt() and 0xFF) or ((bytes[7].toInt() and 0xFF) shl 8)
-        val expected = width * height
-        require(bytes.size >= 8 + expected) { "截断的 .c8 资源" }
-        return C8Asset(
-            width = width,
-            height = height,
-            pixels = bytes.copyOfRange(8, 8 + expected),
-        )
-    }
+    fun fromDirectory(dir: File): C8AssetSet = PassArtwork.loadSet { File(dir, it).readBytes() }
 }

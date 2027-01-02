@@ -1796,7 +1796,7 @@ private fun prepareVerdictName(l: VerdictLayers, rawName: String, accent: Int, r
         if (c != 32 && c != 0x3000) {
             val slot = l.letters.size
             l.letters.add(VerdictLetter(x, w))
-            val word = String(Character.toChars(c))
+            val word = glyphString(c)
             fbDrawText(
                 l.name,
                 x + S(1),
@@ -1913,7 +1913,7 @@ internal val themeDanganronpa = object : PassDesign {
             if (left < right) {
                 val dStart = dstOff + (left - S(leftX))
                 val aStart = artOff + (left - S(leftX))
-                System.arraycopy(f.card.art.pixels, aStart, fb.pixels, dStart, right - left)
+                f.card.art.pixels.copyInto(fb.pixels, dStart, aStart, aStart + right - left)
             }
         }
         themePresent(f)

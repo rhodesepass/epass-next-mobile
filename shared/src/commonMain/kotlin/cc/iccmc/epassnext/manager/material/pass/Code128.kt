@@ -168,7 +168,7 @@ private fun encodeRaw(raw: String): ByteArray {
     return out
 }
 
-internal fun code128EncodeGs1(str: String): ByteArray {
+fun code128EncodeGs1(str: String): ByteArray {
     if (str.isEmpty()) return ByteArray(0)
     val sb = StringBuilder(str.length + 1)
     sb.append(FNC1)

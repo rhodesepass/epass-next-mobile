@@ -8,11 +8,55 @@
     <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>UILaunchScreen</key><dict/>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
-    <key>NSLocalNetworkUsageDescription</key><string>通过局域网连接 ePass Next 并读取设备状态。</string>
+    <key>NSCameraUsageDescription</key><string>扫描通行证屏幕上的蓝牙配对二维码。</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>将扩列图和素材保存到相册。</string>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>ePass 包</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>cc.iccmc.epassnext.eppk</string><string>public.zip-archive</string></array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>cc.iccmc.epassnext.eppk</string>
+        <key>UTTypeDescription</key><string>ePass 应用包</string>
+        <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+        <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>eppk</string></array></dict>
+    </dict></array>
+    <key>UIBackgroundModes</key><array><string>bluetooth-central</string></array>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>查找并配对 ePass Next，读取电量、同步时间和管理设备。</string>
+    <key>UIAppFonts</key>
+    <array>
+        <string>jost.ttf</string>
+        <string>BebasNeue.otf</string>
+        <string>barlow.ttf</string>
+        <string>chakra_petch_bold.ttf</string>
+        <string>space_mono.ttf</string>
+        <string>ibm_plex_mono.ttf</string>
+    </array>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>EPassHotspot</key><string>$(EPASS_HOTSPOT)</string>
+    <key>CastAccessGroup</key><string>$(AppIdentifierPrefix)cc.iccmc.epassnext.manager.cast</string>
+    <key>NSLocalNetworkUsageDescription</key><string>通过局域网连接 ePass Next，用于管理文件、传输素材、投屏和更新固件。</string>
     <key>NSAppTransportSecurity</key><dict>
         <key>NSAllowsLocalNetworking</key><true/>
         <key>NSExceptionDomains</key><dict>
