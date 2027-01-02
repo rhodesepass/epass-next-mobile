@@ -22,4 +22,11 @@ class ManagerReleaseTest {
             assertThrows(IllegalArgumentException::class.java) { ManagerRelease.parse(bad, app) }
         }
     }
+
+    @Test fun onlyIntermediateNotesAreIncluded() {
+        val data = manifest.dropLast(1) + ""","history":[{"versionCode":1,"versionName":"0.1.0","changelog":"旧版"}]}"""
+        val item = ManagerRelease.parse(data, app)
+        assertEquals(listOf("0.1.0" to "旧版"), item.between(0))
+        assertTrue(item.between(1).isEmpty())
+    }
 }

@@ -286,7 +286,7 @@ internal fun PackageControls(connection: PackageConnection? = rememberPackageCon
                         else -> info.copy(sd = info.sd && remote.release.sd)
                     }
                 }
-                dialog = InstallState(InstallPhase.CONFIRM, info = item, file = snapshot)
+                dialog = InstallState(InstallPhase.CONFIRM, info = item, file = snapshot, remote = remote)
                 temp = null
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {

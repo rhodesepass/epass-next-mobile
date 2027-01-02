@@ -38,6 +38,14 @@ Android App Links 使用 [站点关联文件](https://epnext.iccmc.cc/.well-know
 python3 tools/android_manifest.py "$SIGNED_APK" "$OUTPUT" --changelog "$CHANGELOG"
 ```
 
+后续发布可用下列命令保留旧版更新日志。文件使用 UTF-8，去除首尾空白后为 1 到 4096 个字符。上一版清单须与新包的包名和签名证书一致。
+
+```sh
+python3 tools/android_manifest.py "$SIGNED_APK" "$OUTPUT" --changelog-file notes.md --previous "$PREVIOUS_MANIFEST"
+```
+
+在手机「设备 → 管理器更新」查看管理器自身的变化。「设备 → 系统更新」显示最新固件的更新日志，展开「历史版本」或「全部版本」可分别查看旧固件、系统组件的日志。「应用 → 在线」按所选应用版本显示「更新日志」。有中间版本记录时，点「查看中间版本」展开。离线文件不从软件源猜测更新日志。
+
 ### 扫码配对
 
 在通行证「设置 → 连接与设备 → 蓝牙与设备 → 配对新设备」打开二维码，手机点「无线连接 → 扫码配对新设备」。如果用系统相机扫码后进入了网页，也可直接在管理器内扫描同一个码。Android 收到 `https://epnext.iccmc.cc/pair#` 的蓝牙配对链接后会显示设备选择框。首次授权附近设备后会继续配对，未找到设备时可在框内查看原因并重新扫码。

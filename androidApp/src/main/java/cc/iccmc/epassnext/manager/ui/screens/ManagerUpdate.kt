@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cc.iccmc.epassnext.manager.repository.ManagerUpdates
 import cc.iccmc.epassnext.manager.ui.components.formatFileSize
+import cc.iccmc.epassnext.manager.ui.components.ReleaseNotes
 import java.security.MessageDigest
 
 @Composable
@@ -51,7 +52,8 @@ internal fun ManagerUpdateRow(updates: ManagerUpdates, tile: Modifier?, allowRem
                         installed.longVersionCode == latest.code -> "已是最新版本"
                         else -> "当前版本高于线上版本 ${latest.version}"
                     }, style = MaterialTheme.typography.titleMedium)
-                    Text(latest.changelog)
+                    ReleaseNotes(latest.version, latest.changelog, expanded = true,
+                        earlier = latest.between(installed.longVersionCode))
                     if (!signed) Text("当前安装包与发布版签名不同，无法覆盖安装。请先导出本机素材。",
                         color = MaterialTheme.colorScheme.error)
                 } else if (problem == null) {

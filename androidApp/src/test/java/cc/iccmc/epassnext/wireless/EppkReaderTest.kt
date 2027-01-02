@@ -55,7 +55,11 @@ class EppkReaderTest {
                     assertEquals(row.getString("name"), info.name)
                     assertEquals(row.getString("uuid"), info.uuid)
                     assertEquals(row.getString("app_ver"), info.displayVersion)
-                    assertTrue(info.icon!!.isNotEmpty())
+                    if (row.getString("icon").isEmpty()) {
+                        assertNull(info.id, info.icon)
+                    } else {
+                        assertTrue(info.id, info.icon?.isNotEmpty() == true)
+                    }
                 } else assertNull(info.uuid)
             }
         }

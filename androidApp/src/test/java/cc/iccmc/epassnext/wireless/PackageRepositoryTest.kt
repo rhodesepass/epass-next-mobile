@@ -24,6 +24,17 @@ class PackageRepositoryTest {
         "compatibility":{"platforms":["srgncity"],"arch":["riscv64"]},"targets":{"boot":"$hash"},
         "artifact":{"path":"fw/old.zip","bytes":20,"sha256":"$hash"}}]}"""
 
+    @Test fun notesFollowSelectedVersionAndExcludeCurrentAndDowngrades() {
+        val repo = parseRepository(url, data.replace("\"artifact\":", "\"changelog\":\"第一行\\n第二行\",\"artifact\":"))
+        val (latest, current) = repo.packages.single().releases
+        assertEquals("第一行\n第二行", repo.firmware.single().changelog)
+        val versions = listOf(latest, current.copy(version = "1-r9"), current)
+        assertEquals(listOf("1-r9" to "第一行\n第二行"), versions.between("1-r2", latest))
+        assertTrue(versions.between("1-r10", current).isEmpty())
+        assertTrue(versions.between(null, latest).isEmpty())
+        assertTrue(parseRepository(url, data).firmware.single().changelog.isEmpty())
+    }
+
     @Test fun matchesSharedRootByBmcAndHidesIncompatibleHistory() {
         val repo = parseRepository(url, data)
         val old = repo.firmware.single().copy(bmc = "a")

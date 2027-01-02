@@ -6,10 +6,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cc.iccmc.epassnext.manager.ui.components.ReleaseNotes
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal data class RepoSelection(val item: RepoItem?, val release: RepoVersion)
+
+internal fun List<RepoVersion>.between(installed: String?, target: RepoVersion): List<Pair<String, String>> {
+    if (installed == null || none { it.version == installed }) return emptyList()
+    return filter { it.changelog.isNotBlank() && packageOrder(it.version, installed) > 0 &&
+        packageOrder(it.version, target.version) < 0 }.map { it.version to it.changelog }
+}
 
 @Composable
 internal fun RepositoryPanel(source: RepositorySource, catalog: JSONObject?, enabled: Boolean,
@@ -94,6 +101,9 @@ private fun VersionPicker(item: RepoItem, versions: List<RepoVersion>, installed
             if (installed != null) Text("已选用 " + installed,
                 style=MaterialTheme.typography.bodySmall)
             if (mismatch != null) Text(mismatch, style = MaterialTheme.typography.bodySmall)
+            ReleaseNotes(release.version, release.changelog, earlier =
+                if (device != null && mismatch == null) versions.filter { reason(it) == null }.between(installed, release)
+                else emptyList())
             Box {
                 TextButton(enabled=enabled,onClick={open=true},contentPadding=PaddingValues(0.dp)) {
                     Text("${release.version}  ▾")

@@ -1,6 +1,9 @@
 package cc.iccmc.epassnext.wireless
 
 import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import cc.iccmc.epassnext.manager.ui.components.ReleaseNotes
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -185,6 +188,8 @@ internal fun SystemUpdates(source: RepositorySource, catalog: JSONObject?, conne
             if (latest != null && !versions.installed(latest)) {
                 Text("${latest.version} · ${formatFileSize(latest.artifact.bytes)}", style = MaterialTheme.typography.titleLarge)
                 Text(latest.description)
+                ReleaseNotes(latest.version, latest.changelog, expanded = true,
+                    earlier = versions.versions.between(current?.version, latest))
                 if (current == null) Text("当前系统未匹配到唯一发布版本，安装可能降级。")
                 val action = when (current) {
                     latest -> "升级 BMC 分区"
@@ -196,6 +201,7 @@ internal fun SystemUpdates(source: RepositorySource, catalog: JSONObject?, conne
                         warning = if (current == null) "无法判断版本先后，可能降级。" else "")
                 }) { Text(action) }
             }
+            if (latest != null && versions.installed(latest)) ReleaseNotes(latest.version, latest.changelog)
             if (versions.history.isNotEmpty()) {
                 TextButton(onClick = { history = !history }, enabled = canInstall) {
                     Text(if (history) "收起历史版本" else "历史版本")
@@ -216,6 +222,8 @@ internal fun SystemUpdates(source: RepositorySource, catalog: JSONObject?, conne
                                 warning = if (down || current == null) "旧版系统可能无法读取新版数据，请先备份重要文件。" else "")
                         }) { Text(action) }
                     }
+                    ReleaseNotes(version.version, version.changelog,
+                        earlier = versions.versions.between(current?.version, version))
                 }
             }
         }
@@ -225,7 +233,7 @@ internal fun SystemUpdates(source: RepositorySource, catalog: JSONObject?, conne
         AlertDialog(onDismissRequest = { choice = null },
             title = { Text(if (migrate) "升级 BMC 分区并安装系统更新？" else "${selected.action}？") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(session.deviceAlias.ifBlank { "ePass Next" })
                     Text(listOfNotNull(current?.version, selected.title).joinToString(" → "))
                     if (selected.warning.isNotEmpty()) Text(selected.warning, color = MaterialTheme.colorScheme.error)
@@ -233,6 +241,7 @@ internal fun SystemUpdates(source: RepositorySource, catalog: JSONObject?, conne
                         val targets = selected.online?.targets?.joinToString("、") ?: "包内全部 OTA 固件（包括可选项）"
                         Text("通过 Wi-Fi 安装 $targets，完成后自动重启。上次未提交的 BMC 暂存将被清除。请保持供电，写入中断可能需要救援。")
                     }
+                    selected.online?.let { ReleaseNotes(it.version, it.changelog) }
                 }
             },
             confirmButton = { TextButton(enabled = canUpdateFirmware && peer != null, onClick = {

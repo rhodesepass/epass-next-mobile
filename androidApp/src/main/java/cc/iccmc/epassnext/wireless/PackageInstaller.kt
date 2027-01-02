@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import cc.iccmc.epassnext.manager.ui.components.ReleaseNotes
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -151,6 +152,7 @@ internal fun PackageInstaller(
                     } else Text(title, style = MaterialTheme.typography.titleLarge)
                     if (name != null) HorizontalDivider()
                     if (confirm) {
+                        state.remote?.release?.let { ReleaseNotes(it.version, it.changelog) }
                         if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         when {

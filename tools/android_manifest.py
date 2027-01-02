@@ -42,11 +42,29 @@ def build(apk, tools, statements, changelog):
                 certificateSha256=cert, changelog=changelog)
 
 
+def append_history(release, previous):
+    if (previous["applicationId"] != APP or previous["certificateSha256"] != release["certificateSha256"]
+            or not 0 < previous["versionCode"] < release["versionCode"]):
+        raise ValueError("请使用同一签名且版本号更低的管理器清单")
+    history = []
+    boundary = release["versionCode"]
+    for old in [previous, *previous.get("history", [])]:
+        if not 0 < old["versionCode"] < boundary or not re.fullmatch(r"\d+\.\d+\.\d+", old["versionName"]):
+            raise ValueError("管理器历史版本无效")
+        boundary = old["versionCode"]
+        if old.get("changelog"):
+            history.append({k: old[k] for k in ("versionCode", "versionName", "changelog")})
+    release["history"] = history
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--changelog", required=True)
+    notes = parser.add_mutually_exclusive_group(required=True)
+    notes.add_argument("--changelog")
+    notes.add_argument("--changelog-file", type=Path)
+    parser.add_argument("--previous", type=Path, help="上一版 Android 清单，用于保留更新日志")
     parser.add_argument("--build-tools", type=Path,
                         default=Path(os.environ.get("ANDROID_HOME", "")) / "build-tools/36.1.0")
     parser.add_argument("--assetlinks", type=Path, help="离线时使用已核实的站点关联文件")
@@ -56,7 +74,12 @@ def main():
     else:
         with urllib.request.urlopen(LINKS, timeout=15) as response:
             statements = json.load(response)
-    release = build(args.apk, args.build_tools, statements, args.changelog)
+    text = (args.changelog_file.read_text(encoding="utf-8-sig") if args.changelog_file else args.changelog).strip()
+    if not text or len(text) > 4096:
+        parser.error("更新日志应为 1 到 4096 个字符")
+    release = build(args.apk, args.build_tools, statements, text)
+    if args.previous:
+        append_history(release, json.loads(args.previous.read_bytes()))
     dest = args.output / "android"
     dest.mkdir(parents=True, exist_ok=True)
     target = dest / release["apkUrl"].split("/")[-1]
